@@ -1,0 +1,28 @@
+{
+  "name": "verit-credit-profile-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A teaching API for explainable cash-flow profiles",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node scripts/migrate.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "pptxgenjs": "^4.0.0"
+  },
+  "overrides": {
+    "image-size": "2.0.3"
+  }
+}
