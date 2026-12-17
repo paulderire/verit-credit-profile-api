@@ -25,3 +25,16 @@ test('reports missing bill and transaction history explicitly', () => {
   assert.equal(profile.factors.billPaymentRegularity.onTimeRate, null);
   assert.equal(profile.factors.cashFlow.direction, 'insufficient_data');
 });
+
+test('handles PostgreSQL date values returned as JavaScript Date objects', () => {
+  const rows = [
+    { type: 'income', amount: '850.00', occurred_on: new Date('2026-12-17T00:00:00.000Z'), bill_paid_on_time: null },
+    { type: 'bill', amount: '120.00', occurred_on: new Date('2026-12-17T00:00:00.000Z'), bill_paid_on_time: true },
+  ];
+
+  const profile = getProfileFactors(rows, new Date('2026-12-17T12:00:00Z'));
+
+  assert.equal(profile.factors.incomeConsistency.monthsWithIncome, 1);
+  assert.equal(profile.factors.billPaymentRegularity.billsRecorded, 1);
+  assert.equal(profile.factors.cashFlow.netCashFlow, 730);
+});

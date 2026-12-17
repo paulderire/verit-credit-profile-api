@@ -16,6 +16,7 @@ function verifyPassword(password, salt, expectedHash) {
 }
 
 const validUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const validBorrowerId = (value) => /^(?:[1-9]\d*)$/.test(value) && Number(value) <= 2147483647;
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 function validateTransaction(input) {
@@ -124,7 +125,7 @@ function createApp(pool, apiKey) {
   });
 
   app.get('/api/borrowers/:borrowerId', async (req, res, next) => {
-    if (!validUuid(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a valid UUID.' });
+    if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     try {
       const { rows } = await pool.query(
         `SELECT id, full_name AS "fullName", email,
@@ -140,7 +141,7 @@ function createApp(pool, apiKey) {
   });
 
   app.patch('/api/borrowers/:borrowerId/consent', async (req, res, next) => {
-    if (!validUuid(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a valid UUID.' });
+    if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     const { sharingConsent } = req.body || {};
     if (typeof sharingConsent !== 'boolean') {
       return res.status(400).json({ error: 'sharingConsent must be true or false.' });
@@ -163,7 +164,7 @@ function createApp(pool, apiKey) {
   });
 
   app.post('/api/borrowers/:borrowerId/transactions', async (req, res, next) => {
-    if (!validUuid(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a valid UUID.' });
+    if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     const validationError = validateTransaction(req.body);
     if (validationError) return res.status(400).json({ error: validationError });
     const { type, amount, category, occurredOn, billPaidOnTime } = req.body;
@@ -195,7 +196,7 @@ function createApp(pool, apiKey) {
   });
 
   app.get('/api/borrowers/:borrowerId/transactions', async (req, res, next) => {
-    if (!validUuid(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a valid UUID.' });
+    if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     try {
       const borrower = await pool.query('SELECT id FROM borrowers WHERE id = $1', [req.params.borrowerId]);
       if (!borrower.rows[0]) return res.status(404).json({ error: 'Borrower not found.' });
@@ -211,7 +212,7 @@ function createApp(pool, apiKey) {
 
   app.patch('/api/borrowers/:borrowerId/transactions/:transactionId', async (req, res, next) => {
     const { borrowerId, transactionId } = req.params;
-    if (!validUuid(borrowerId) || !validUuid(transactionId)) return res.status(400).json({ error: 'borrowerId and transactionId must be valid UUIDs.' });
+    if (!validBorrowerId(borrowerId) || !validUuid(transactionId)) return res.status(400).json({ error: 'borrowerId must be a positive integer and transactionId must be a valid UUID.' });
     const validationError = validateTransaction(req.body);
     if (validationError) return res.status(400).json({ error: validationError });
     const { type, amount, category, occurredOn, billPaidOnTime } = req.body;
@@ -230,7 +231,7 @@ function createApp(pool, apiKey) {
 
   app.delete('/api/borrowers/:borrowerId/transactions/:transactionId', async (req, res, next) => {
     const { borrowerId, transactionId } = req.params;
-    if (!validUuid(borrowerId) || !validUuid(transactionId)) return res.status(400).json({ error: 'borrowerId and transactionId must be valid UUIDs.' });
+    if (!validBorrowerId(borrowerId) || !validUuid(transactionId)) return res.status(400).json({ error: 'borrowerId must be a positive integer and transactionId must be a valid UUID.' });
     try {
       const { rowCount } = await pool.query('DELETE FROM transactions WHERE id=$1 AND borrower_id=$2', [transactionId, borrowerId]);
       if (!rowCount) return res.status(404).json({ error: 'Transaction not found for this borrower.' });
@@ -239,7 +240,7 @@ function createApp(pool, apiKey) {
   });
 
   app.get('/api/borrowers/:borrowerId/profile', async (req, res, next) => {
-    if (!validUuid(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a valid UUID.' });
+    if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     try {
       const { rows } = await pool.query(
         `SELECT id FROM borrowers WHERE id = $1`,
@@ -256,7 +257,7 @@ function createApp(pool, apiKey) {
         [req.params.borrowerId],
       );
       res.json({
-        borrowerId: req.params.borrowerId,
+        borrowerId: Number(req.params.borrowerId),
         ...getProfileFactors(transactions.rows),
       });
     } catch (error) {
@@ -265,7 +266,7 @@ function createApp(pool, apiKey) {
   });
 
   app.get('/api/lender/borrowers/:borrowerId/profile', async (req, res, next) => {
-    if (!validUuid(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a valid UUID.' });
+    if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     try {
       const { rows } = await pool.query(
         `SELECT sharing_consent FROM borrowers WHERE id = $1`,
@@ -285,7 +286,7 @@ function createApp(pool, apiKey) {
         [req.params.borrowerId],
       );
       res.json({
-        borrowerId: req.params.borrowerId,
+        borrowerId: Number(req.params.borrowerId),
         ...getProfileFactors(transactions.rows),
       });
     } catch (error) {

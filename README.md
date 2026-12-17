@@ -34,7 +34,7 @@ erDiagram
     timestamptz created_at
   }
   BORROWERS {
-    uuid id PK
+    int id PK "sequential"
     text full_name
     text email
     boolean sharing_consent
@@ -43,7 +43,7 @@ erDiagram
   }
   TRANSACTIONS {
     uuid id PK
-    uuid borrower_id FK
+    int borrower_id FK
     text type
     numeric amount
     text category
@@ -53,7 +53,7 @@ erDiagram
   }
 ```
 
-`app_users` stores classroom account credentials and roles. `borrowers` is the profile entity, and `transactions` references a borrower. Account-to-borrower ownership linking and user-token enforcement are intentionally not implemented in this teaching edition.
+`app_users` stores classroom account credentials and roles. `borrowers` is the profile entity, and `transactions` references a borrower. Borrower IDs are sequential integers; existing UUIDs are preserved in `legacy_uuid` during the upgrade. Transaction and app-user IDs remain UUIDs. Account-to-borrower ownership linking and user-token enforcement are intentionally not implemented in this teaching edition.
 
 ## Setup
 
@@ -112,7 +112,7 @@ Content-Type: application/json
 {"type":"bill","amount":35000,"category":"utilities","occurredOn":"2026-12-03","billPaidOnTime":true}
 ```
 
-Bills require `billPaidOnTime`; other transaction types must omit it. Amounts must be positive, dates real `YYYY-MM-DD` dates, and IDs UUIDs. See Swagger for full request/response schemas and examples.
+Bills require `billPaidOnTime`; other transaction types must omit it. Amounts must be positive, dates real `YYYY-MM-DD` dates, borrower IDs are positive integers starting at 1, and transaction IDs remain UUIDs. See Swagger for full request/response schemas and examples.
 
 ## Security and limitations
 
@@ -129,4 +129,7 @@ Run `npm test`. The tests cover auth and salted password storage, admin self-reg
 
 ## Deployment
 
-Configure a managed PostgreSQL database and a Node.js host, set `DATABASE_URL`, `API_KEY`, and `PORT` as host secrets/environment variables, run `npm run db:migrate` as a release step, then start with `npm start`. Verify `/health`, `/api-docs`, and a synthetic CRUD flow. Do not put credentials in source control. The project is not deployed from this workspace; provide the final host URL after deployment.
+Production API: `https://verit-credit-profile-api-production.up.railway.app`  
+Swagger UI: `https://verit-credit-profile-api-production.up.railway.app/api-docs/`
+
+Railway applies pending migrations before starting the service. `npm start` also checks for pending migrations, so the API will not start before its schema is ready. Migration `003_sequential_borrower_ids.sql` converts existing borrower and transaction references without deleting records, keeps each old borrower UUID in `legacy_uuid`, and assigns new borrower IDs from the next sequence value. Keep `DATABASE_URL` and `API_KEY` as host secrets and out of source control.

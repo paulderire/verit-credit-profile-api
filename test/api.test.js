@@ -20,7 +20,7 @@ async function startTestServer(pool) {
 }
 
 test('requires an API key and blocks lender profile access without consent', async () => {
-  const borrowerId = 'a6f83d90-cc62-4b99-8908-1c146fc75f21';
+  const borrowerId = '1';
   let sharingConsent = false;
   const pool = {
     async query(sql) {
@@ -83,7 +83,37 @@ test('serves Swagger UI and the OpenAPI specification', async () => {
     assert.equal(specResponse.status, 200);
     assert.equal(spec.openapi, '3.0.3');
     assert.equal(spec.components.securitySchemes.ApiKeyAuth.name, 'x-api-key');
+    assert.equal(spec.components.schemas.Borrower.properties.id.type, 'integer');
     assert.ok(spec.paths['/api/borrowers/{borrowerId}/profile']);
+  } finally {
+    await server.close();
+  }
+});
+
+test('returns a numeric borrower ID and rejects UUID borrower IDs in routes', async () => {
+  const pool = {
+    async query(sql) {
+      if (sql.includes('INSERT INTO borrowers')) {
+        return { rows: [{ id: 1, fullName: 'Amina Example', email: 'amina@example.test', sharingConsent: false, createdAt: '2026-12-17T00:00:00Z' }] };
+      }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const server = await startTestServer(pool);
+  const headers = { 'x-api-key': 'lecture-key', 'content-type': 'application/json' };
+
+  try {
+    const created = await fetch(`${server.baseUrl}/api/borrowers`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ fullName: 'Amina Example', email: 'amina@example.test' }),
+    });
+    const borrower = await created.json();
+    assert.equal(created.status, 201);
+    assert.equal(borrower.id, 1);
+    assert.equal(typeof borrower.id, 'number');
+
+    const legacyId = await fetch(`${server.baseUrl}/api/borrowers/a6f83d90-cc62-4b99-8908-1c146fc75f21`, { headers });
+    assert.equal(legacyId.status, 400);
   } finally {
     await server.close();
   }
@@ -99,7 +129,7 @@ test('rejects invalid calendar dates before writing a transaction', async () => 
 
   try {
     const response = await fetch(
-      `${server.baseUrl}/api/borrowers/borrower-1/transactions`,
+      `${server.baseUrl}/api/borrowers/1/transactions`,
       {
         method: 'POST',
         headers: {
@@ -122,15 +152,15 @@ test('rejects invalid calendar dates before writing a transaction', async () => 
 });
 
 test('validates transaction ownership and supports transaction CRUD', async () => {
-  const borrowerId = 'a6f83d90-cc62-4b99-8908-1c146fc75f21';
+  const borrowerId = '1';
   const transactionId = 'b7f83d90-cc62-4b99-8908-1c146fc75f21';
   let updated = false;
   let deleted = false;
   const pool = {
     async query(sql) {
-      if (sql.includes('SELECT id FROM borrowers')) return { rows: [{ id: borrowerId }] };
+      if (sql.includes('SELECT id FROM borrowers')) return { rows: [{ id: Number(borrowerId) }] };
       if (sql.includes('FROM transactions WHERE borrower_id')) return { rows: [{ id: transactionId, type: 'income', amount: '100.00' }] };
-      if (sql.includes('UPDATE transactions')) { updated = true; return { rows: [{ id: transactionId, borrowerId, type: 'income' }] }; }
+      if (sql.includes('UPDATE transactions')) { updated = true; return { rows: [{ id: transactionId, borrowerId: Number(borrowerId), type: 'income' }] }; }
       if (sql.includes('DELETE FROM transactions')) { deleted = true; return { rowCount: 1 }; }
       throw new Error(`Unexpected query: ${sql}`);
     },

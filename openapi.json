@@ -92,8 +92,8 @@
           "name": "borrowerId",
           "in": "path",
           "required": true,
-          "description": "Borrower UUID",
-          "schema": { "type": "string", "format": "uuid" }
+          "description": "Sequential borrower ID",
+          "schema": { "type": "integer", "minimum": 1 }
         }
       ],
       "get": {
@@ -126,8 +126,8 @@
             "name": "borrowerId",
             "in": "path",
             "required": true,
-            "description": "Borrower UUID",
-            "schema": { "type": "string", "format": "uuid" }
+            "description": "Sequential borrower ID",
+            "schema": { "type": "integer", "minimum": 1 }
           }
         ],
         "requestBody": {
@@ -161,7 +161,7 @@
     "/api/borrowers/{borrowerId}/transactions": {
       "get": {
         "tags": ["Transactions"], "summary": "List a borrower's transactions", "security": [{ "ApiKeyAuth": [] }],
-        "parameters": [{ "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "parameters": [{ "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
         "responses": { "200": { "description": "Transaction list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransactionList" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/NotFound" } }
       },
       "post": {
@@ -174,8 +174,8 @@
             "name": "borrowerId",
             "in": "path",
             "required": true,
-            "description": "Borrower UUID",
-            "schema": { "type": "string", "format": "uuid" }
+            "description": "Sequential borrower ID",
+            "schema": { "type": "integer", "minimum": 1 }
           }
         ],
         "requestBody": {
@@ -223,7 +223,7 @@
     },
     "/api/borrowers/{borrowerId}/transactions/{transactionId}": {
       "parameters": [
-        { "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+        { "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
         { "name": "transactionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
       ],
       "patch": {
@@ -247,8 +247,8 @@
             "name": "borrowerId",
             "in": "path",
             "required": true,
-            "description": "Borrower UUID",
-            "schema": { "type": "string", "format": "uuid" }
+            "description": "Sequential borrower ID",
+            "schema": { "type": "integer", "minimum": 1 }
           }
         ],
         "responses": {
@@ -277,8 +277,8 @@
             "name": "borrowerId",
             "in": "path",
             "required": true,
-            "description": "Borrower UUID",
-            "schema": { "type": "string", "format": "uuid" }
+            "description": "Sequential borrower ID",
+            "schema": { "type": "integer", "minimum": 1 }
           }
         ],
         "responses": {
@@ -351,7 +351,7 @@
         "type": "object",
         "required": ["id", "fullName", "email", "sharingConsent", "createdAt"],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
+          "id": { "type": "integer", "minimum": 1 },
           "fullName": { "type": "string" },
           "email": { "type": "string", "nullable": true },
           "sharingConsent": { "type": "boolean" },
@@ -369,7 +369,7 @@
         "type": "object",
         "required": ["id", "sharingConsent", "consentUpdatedAt"],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
+          "id": { "type": "integer", "minimum": 1 },
           "sharingConsent": { "type": "boolean" },
           "consentUpdatedAt": { "type": "string", "format": "date-time" }
         }
@@ -408,7 +408,7 @@
         "required": ["id", "borrowerId", "type", "amount", "category", "occurredOn", "billPaidOnTime"],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
-          "borrowerId": { "type": "string", "format": "uuid" },
+          "borrowerId": { "type": "integer", "minimum": 1 },
           "type": { "type": "string", "enum": ["income", "bill", "expense"] },
           "amount": { "type": "string", "example": "450000.00" },
           "category": { "type": "string" },
@@ -420,7 +420,7 @@
         "type": "object",
         "required": ["borrowerId", "periodMonths", "factors", "notice"],
         "properties": {
-          "borrowerId": { "type": "string", "format": "uuid" },
+          "borrowerId": { "type": "integer", "minimum": 1 },
           "periodMonths": { "type": "integer", "example": 6 },
           "factors": {
             "type": "object",

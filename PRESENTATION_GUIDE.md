@@ -36,8 +36,8 @@
 
 ### 4. Database model (60 seconds)
 
-- `borrowers` has a UUID primary key and consent fields.
-- `transactions` has a UUID key and borrower foreign key; database constraints limit transaction types and require positive amounts.
+- `borrowers` has a sequential integer primary key and consent fields.
+- `transactions` keeps a UUID key and references the borrower’s integer ID; database constraints limit transaction types and require positive amounts.
 - `app_users` stores role and salted password hash/salt.
 - Relationship: one borrower has many transactions.
 - Migrations make schema setup repeatable.
@@ -56,11 +56,11 @@
 
 ### 6. Live demonstration (2–3 minutes)
 
-Use fictitious/sample values only. Have the server and database running before the presentation.
+Use fictitious/sample values only. The live API and database are hosted on Railway.
 
-1. Open the browser workspace at `http://localhost:3000` and enter the configured API key.
+1. Open the Postman workspace in Chrome. Use `https://verit-credit-profile-api-production.up.railway.app` as the request base URL and send the configured key in the `x-api-key` header.
 2. Optionally register a sample borrower account with a password of at least 10 characters, then verify login. Explain that this is the classroom credential demonstration.
-3. Create a borrower such as “Amina Example” (`amina@example.test`). Copy the displayed borrower UUID.
+3. Create a borrower such as “Amina Example” (`amina@example.test`). Copy the numeric borrower ID from the response. Transaction IDs remain UUIDs.
 4. Add an income record (for example RWF 450,000) with a date inside the current six-month period.
 5. Add a bill (for example RWF 35,000) and select whether it was paid on time.
 6. Show the updated profile factors and the recorded transaction list.
@@ -73,10 +73,10 @@ If a live database is unavailable, use the Swagger documentation and explain the
 
 ### 7. Testing, limits, and next steps (45 seconds)
 
-- Automated checks: `npm test` (report actual result on presentation day).
-- Database live check is separate from the mocked HTTP tests.
-- Limits: demo shared API key, no token/session enforcement or account/borrower ownership link, no deployment URL yet, illustrative profile factors.
-- Next steps for a real service: identity-bound sessions/tokens and role checks, TLS and rate limiting, audit/privacy controls, deployment, and independent review.
+- Automated checks: 11 tests pass with `npm test`.
+- Postman live check: borrower creation, income and bill entry, consent update, and lender-profile access.
+- Limits: protected calls share a demo API key; login does not issue sessions or enforce account ownership and roles.
+- Next steps for a full service: add identity-bound sessions, role and ownership checks, audit and retention controls, and rate limiting.
 
 **Closing:** “Verit demonstrates a documented, database-backed REST API with validation, transaction CRUD, password hashing, and consent-aware profile access. Its output is an explanation of recorded activity, not a lending decision.”
 
@@ -100,15 +100,14 @@ No. It reports the count of months with income, the on-time share of recorded bi
 **What is the current authentication limitation?**  
 Registration and login demonstrate salted password storage and verification, but this assessment build does not issue a session/token or bind borrower records to users. API calls use a shared configured key, so it is a teaching prototype rather than production-grade identity and authorization.
 
-**What remains before deployment?**  
-Working database credentials, a production host and managed database, environment secrets, migrations, and verification of the deployed health and sample CRUD endpoints.
+**What remains before a full production release?**  
+User sessions, per-user permissions, account-to-borrower ownership, audit and retention rules, and rate limiting.
 
 ## Before Friday checklist
 
-- [ ] Set valid local `DATABASE_URL` and private `API_KEY` in `.env`.
-- [ ] Run `npm run db:migrate` and confirm both migrations apply.
-- [ ] Run `npm test` and save the result.
-- [ ] Run `npm start`; verify `/health`, `/api-docs`, and the browser workspace.
-- [ ] Rehearse the demo with sample data, and use only fictional personal details.
-- [ ] If deploying, configure host/database/secrets, deploy, run migrations, and record the public base URL.
+- [ ] Verify `/health` and `/api-docs` on the Railway URL.
+- [ ] Run `npm test` and report the 11 passing tests.
+- [ ] Rehearse the five Postman requests with the numeric borrower ID returned by the first request.
+- [ ] Use the existing sample borrower if you want an ID starting at `1`; new records continue from the next number.
+- [ ] Use fictional personal details and keep the `x-api-key` secret off slides and screenshots.
 - [ ] Keep the `x-api-key` secret off slides and out of screenshots.

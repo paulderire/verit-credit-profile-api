@@ -4,7 +4,14 @@ function getProfileFactors(rows, now = new Date()) {
   const cutoff = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (PROFILE_WINDOW_MONTHS - 1), 1),
   ).toISOString().slice(0, 10);
-  const recentRows = rows.filter((row) => row.occurred_on >= cutoff);
+  const recentRows = rows
+    .map((row) => ({
+      ...row,
+      occurred_on: row.occurred_on instanceof Date
+        ? row.occurred_on.toISOString().slice(0, 10)
+        : String(row.occurred_on).slice(0, 10),
+    }))
+    .filter((row) => row.occurred_on >= cutoff);
   const incomeMonths = new Set();
   let incomeTotal = 0;
   let outgoingTotal = 0;
