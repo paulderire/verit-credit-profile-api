@@ -1,10 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
+const { createHmac } = require('node:crypto');
 const { createApp } = require('../src/app');
 
+const TEST_SECRET = 'test-jwt-secret-must-be-at-least-32-characters-long';
+function testToken() {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ sub: 'test-user', role: 'borrower', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+  const signature = createHmac('sha256', TEST_SECRET).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
 async function startTestServer(pool) {
-  const server = createServer(createApp(pool, 'lecture-key'));
+  const server = createServer(createApp(pool, TEST_SECRET));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
 
@@ -19,7 +28,7 @@ async function startTestServer(pool) {
   };
 }
 
-test('requires an API key and blocks lender profile access without consent', async () => {
+test('requires a bearer token and blocks lender profile access without consent', async () => {
   const borrowerId = '1';
   let sharingConsent = false;
   const pool = {
@@ -41,14 +50,14 @@ test('requires an API key and blocks lender profile access without consent', asy
 
     const blocked = await fetch(
       `${server.baseUrl}/api/lender/borrowers/${borrowerId}/profile`,
-      { headers: { 'x-api-key': 'lecture-key' } },
+      { headers: { authorization: `Bearer ${testToken()}` } },
     );
     assert.equal(blocked.status, 403);
 
     sharingConsent = true;
     const allowed = await fetch(
       `${server.baseUrl}/api/lender/borrowers/${borrowerId}/profile`,
-      { headers: { 'x-api-key': 'lecture-key' } },
+      { headers: { authorization: `Bearer ${testToken()}` } },
     );
     assert.equal(allowed.status, 200);
   } finally {
@@ -82,7 +91,7 @@ test('serves Swagger UI and the OpenAPI specification', async () => {
     const spec = await specResponse.json();
     assert.equal(specResponse.status, 200);
     assert.equal(spec.openapi, '3.0.3');
-    assert.equal(spec.components.securitySchemes.ApiKeyAuth.name, 'x-api-key');
+    assert.equal(spec.components.securitySchemes.BearerAuth.scheme, 'bearer');
     assert.equal(spec.components.schemas.Borrower.properties.id.type, 'integer');
     assert.ok(spec.paths['/api/borrowers/{borrowerId}/profile']);
   } finally {
@@ -100,7 +109,7 @@ test('returns a numeric borrower ID and rejects UUID borrower IDs in routes', as
     },
   };
   const server = await startTestServer(pool);
-  const headers = { 'x-api-key': 'lecture-key', 'content-type': 'application/json' };
+  const headers = { authorization: `Bearer ${testToken()}`,'content-type': 'application/json' };
 
   try {
     const created = await fetch(`${server.baseUrl}/api/borrowers`, {
@@ -134,7 +143,7 @@ test('rejects invalid calendar dates before writing a transaction', async () => 
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-api-key': 'lecture-key',
+          authorization: `Bearer ${testToken()}`,
         },
         body: JSON.stringify({
           type: 'bill',
@@ -166,7 +175,7 @@ test('validates transaction ownership and supports transaction CRUD', async () =
     },
   };
   const server = await startTestServer(pool);
-  const headers = { 'x-api-key': 'lecture-key', 'content-type': 'application/json' };
+  const headers = { authorization: `Bearer ${testToken()}`,'content-type': 'application/json' };
   const transaction = { type: 'income', amount: 120, category: 'salary', occurredOn: '2026-12-01' };
   try {
     const list = await fetch(`${server.baseUrl}/api/borrowers/${borrowerId}/transactions`, { headers });

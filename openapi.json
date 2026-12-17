@@ -22,18 +22,18 @@
       "post": {
         "tags": ["Authentication"],
         "summary": "Register a borrower or lender account",
-        "description": "Passwords are stored as per-user salted scrypt hashes. The classroom demo still uses x-api-key for protected API access; admin registration is disabled.",
-        "security": [{ "ApiKeyAuth": [] }],
+        "description": "Passwords are stored as per-user salted scrypt hashes; admin registration is disabled.",
+        "security": [],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterAccount" }, "example": { "fullName": "Amina Example", "email": "amina@example.test", "password": "sample-passphrase-123", "role": "borrower" } } } },
         "responses": { "201": { "description": "Account created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "description": "Admin accounts cannot self-register" }, "409": { "description": "Email is already registered" } }
       }
     },
     "/api/auth/login": {
       "post": {
-        "tags": ["Authentication"], "summary": "Verify account credentials", "security": [{ "ApiKeyAuth": [] }],
-        "description": "Verifies a password against its salted scrypt hash. This teaching implementation does not issue a session or token.",
+        "tags": ["Authentication"], "summary": "Log in and receive an access token", "security": [],
+        "description": "Verifies the salted scrypt password hash and issues a signed HS256 bearer token valid for one hour.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Login" }, "example": { "email": "amina@example.test", "password": "sample-passphrase-123" } } } },
-        "responses": { "200": { "description": "Credentials verified" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+        "responses": { "200": { "description": "Bearer access token issued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
       }
     },
     "/health": {
@@ -58,7 +58,7 @@
       "post": {
         "tags": ["Borrowers"],
         "summary": "Create a borrower",
-        "security": [{ "ApiKeyAuth": [] }],
+        "security": [{ "BearerAuth": [] }],
         "requestBody": {
           "required": true,
           "content": {
@@ -99,7 +99,7 @@
       "get": {
         "tags": ["Borrowers"],
         "summary": "Get a borrower",
-        "security": [{ "ApiKeyAuth": [] }],
+        "security": [{ "BearerAuth": [] }],
         "responses": {
           "200": {
             "description": "Borrower details",
@@ -120,7 +120,7 @@
         "tags": ["Borrowers"],
         "summary": "Grant or withdraw lender-sharing consent",
         "description": "Consent controls whether a lender can retrieve this borrower's profile.",
-        "security": [{ "ApiKeyAuth": [] }],
+        "security": [{ "BearerAuth": [] }],
         "parameters": [
           {
             "name": "borrowerId",
@@ -160,7 +160,7 @@
     },
     "/api/borrowers/{borrowerId}/transactions": {
       "get": {
-        "tags": ["Transactions"], "summary": "List a borrower's transactions", "security": [{ "ApiKeyAuth": [] }],
+        "tags": ["Transactions"], "summary": "List a borrower's transactions", "security": [{ "BearerAuth": [] }],
         "parameters": [{ "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
         "responses": { "200": { "description": "Transaction list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransactionList" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/NotFound" } }
       },
@@ -168,7 +168,7 @@
         "tags": ["Transactions"],
         "summary": "Add a financial transaction",
         "description": "Bills require billPaidOnTime. Income and expense requests must omit that property.",
-        "security": [{ "ApiKeyAuth": [] }],
+        "security": [{ "BearerAuth": [] }],
         "parameters": [
           {
             "name": "borrowerId",
@@ -227,12 +227,12 @@
         { "name": "transactionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
       ],
       "patch": {
-        "tags": ["Transactions"], "summary": "Replace editable transaction fields", "security": [{ "ApiKeyAuth": [] }],
+        "tags": ["Transactions"], "summary": "Replace editable transaction fields", "security": [{ "BearerAuth": [] }],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateTransaction" } } } },
         "responses": { "200": { "description": "Updated transaction", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "$ref": "#/components/responses/NotFound" } }
       },
       "delete": {
-        "tags": ["Transactions"], "summary": "Delete a transaction", "security": [{ "ApiKeyAuth": [] }],
+        "tags": ["Transactions"], "summary": "Delete a transaction", "security": [{ "BearerAuth": [] }],
         "responses": { "204": { "description": "Transaction deleted" }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "$ref": "#/components/responses/NotFound" } }
       }
     },
@@ -241,7 +241,7 @@
         "tags": ["Profiles"],
         "summary": "Get a borrower's explainable profile",
         "description": "Returns descriptive income consistency, bill payment regularity, and cash-flow factors for the six-month window. This is not a credit score or a lending recommendation.",
-        "security": [{ "ApiKeyAuth": [] }],
+        "security": [{ "BearerAuth": [] }],
         "parameters": [
           {
             "name": "borrowerId",
@@ -271,7 +271,7 @@
         "tags": ["Profiles"],
         "summary": "Get a consented profile as a lender",
         "description": "Returns the profile only when the borrower has granted lender-sharing consent.",
-        "security": [{ "ApiKeyAuth": [] }],
+        "security": [{ "BearerAuth": [] }],
         "parameters": [
           {
             "name": "borrowerId",
@@ -308,11 +308,11 @@
   },
   "components": {
     "securitySchemes": {
-      "ApiKeyAuth": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "x-api-key",
-        "description": "Use the API_KEY value configured in the local .env file."
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Sign in at /api/auth/login and use the returned one-hour access token."
       }
     },
     "schemas": {
@@ -325,6 +325,7 @@
         }
       },
       "Login": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string" } } },
+      "LoginResponse": { "type": "object", "required": ["token", "tokenType", "expiresIn", "user"], "properties": { "token": { "type": "string" }, "tokenType": { "type": "string", "enum": ["Bearer"] }, "expiresIn": { "type": "integer", "example": 3600 }, "user": { "$ref": "#/components/schemas/Account" } } },
       "Account": { "type": "object", "required": ["id", "fullName", "email", "role", "createdAt"], "properties": { "id": { "type": "string", "format": "uuid" }, "fullName": { "type": "string" }, "email": { "type": "string", "format": "email" }, "role": { "type": "string", "enum": ["borrower", "lender"] }, "createdAt": { "type": "string", "format": "date-time" } } },
       "TransactionList": { "type": "object", "required": ["items", "count"], "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Transaction" } }, "count": { "type": "integer" } } },
       "HealthStatus": {
@@ -483,11 +484,11 @@
         }
       },
       "Unauthorized": {
-        "description": "Missing or invalid x-api-key",
+        "description": "Missing, invalid, or expired bearer token",
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" },
-            "example": { "error": "A valid x-api-key header is required." }
+            "example": { "error": "A valid bearer token is required. Use POST /api/auth/login to obtain one." }
           }
         }
       },

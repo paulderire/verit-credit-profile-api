@@ -132,9 +132,9 @@ function bulletRows(slide, rows, x, y, w, fontSize = 17, gap = 0.67) {
   const routes=[['POST','Create · 201'],['GET','List · 200'],['PATCH','Update · 200'],['DELETE','Remove · 204']];
   routes.forEach((r,i)=>{ const yy=3.15+i*0.57; s.addShape(pptx.ShapeType.roundRect,{x:1.05,y:yy,w:1.04,h:0.39,rectRadius:0.08,line:{color:C.line},fill:{color:C.pale}}); txt(s,r[0],1.05,yy+0.08,1.04,0.19,{fontSize:11,bold:true,color:C.green,align:'center'}); txt(s,r[1],2.28,yy+0.03,3.4,0.29,{fontSize:15}); });
   txt(s,'PROTECTION',6.99,2.6,4.5,0.3,{fontSize:12,bold:true,charSpacing:1.2,color:C.green});
-  bulletRows(s,['API key loaded from environment', 'Parameterized SQL; validated values', 'scrypt password hash + random salt', 'Lender profile requires borrower consent'],6.99,3.11,5.0,14,0.58);
+  bulletRows(s,['Signed bearer token required', 'Parameterized SQL; validated values', 'scrypt password hash + random salt', 'Lender profile requires borrower consent'],6.99,3.11,5.0,14,0.58);
   txt(s,'401 unauthorized  ·  400 invalid input  ·  404 missing record  ·  403 no consent',0.95,6.47,11.8,0.28,{fontSize:13,bold:true,color:C.muted,align:'center'});
-  s.addNotes('Show Swagger and name the HTTP methods and status codes. Explain parameterized SQL, input validation, API key configuration, password hashing, and the consent check. Be transparent: login verifies credentials but does not issue a token/session, and all protected routes use a shared demo key.');
+  s.addNotes('Show Swagger and name the HTTP methods and status codes. Explain parameterized SQL, input validation, JWT signing, password hashing, and the consent check. Be clear: bearer tokens last one hour; per-user roles and account ownership still need enforcement.');
 }
 
 // 7. Profile factors
@@ -165,11 +165,11 @@ function bulletRows(slide, rows, x, y, w, fontSize = 17, gap = 0.67) {
   const s = pptx.addSlide('BASE'); title(s, '08 · Verification', 'What works, what remains', 'The API is live; identify the remaining production controls.');
   card(s,0.75,2.35,5.66,3.68,C.pale); card(s,6.72,2.35,5.83,3.68,C.white);
   txt(s,'VERIFIED IN THIS PROJECT',1.06,2.68,4.9,0.28,{fontSize:12,bold:true,charSpacing:1.1,color:C.green});
-  bulletRows(s,['11 automated tests pass', 'Postman verified a numeric borrower ID on Railway', 'Migration preserves existing borrowers and transactions'],1.06,3.2,4.9,14,0.73);
+  bulletRows(s,['12 automated tests pass', 'Login issues a one-hour signed bearer token', 'Postman accepts the token on protected routes'],1.06,3.2,4.9,14,0.73);
   txt(s,'NEXT FOR PRODUCTION READINESS',7.05,2.68,4.9,0.28,{fontSize:12,bold:true,charSpacing:1.1,color:C.green});
-  bulletRows(s,['Add sessions/tokens and per-user role checks', 'Link accounts to borrower records', 'Add audit, retention, and rate-limit controls'],7.05,3.2,5.0,14,0.73);
+  bulletRows(s,['Enforce per-user role checks', 'Link accounts to borrower records', 'Add audit, retention, and rate-limit controls'],7.05,3.2,5.0,14,0.73);
   txt(s,'Live API and database are deployed on Railway.',0.9,6.39,11.8,0.35,{fontSize:13,bold:true,color:C.green,align:'center'});
-  s.addNotes('The classroom API and PostgreSQL database are deployed on Railway. The local automated suite has eleven passing tests. Live verification returned borrower ID 4 as a JSON number and the numeric profile route accepted it. In Postman, create a borrower, record income and a bill, grant sharing consent, then retrieve the lender profile. Borrower IDs are sequential integers. The profile summarizes recorded cash flow and is not a score or loan decision. A full product still needs user sessions, per-user roles, and account-to-borrower ownership.');
+  s.addNotes('The classroom API and PostgreSQL database are deployed on Railway. The local automated suite has twelve passing tests. Login issues a signed bearer token valid for one hour, and protected endpoints verify it. In Postman, register, log in, copy the token into the Authorization Bearer field, then create a borrower, record income and a bill, grant sharing consent, and retrieve the lender profile. Borrower IDs are sequential integers. The profile summarizes recorded cash flow and is not a score or loan decision. A full product still needs token refresh/revocation, per-user roles, and account-to-borrower ownership.');
 }
 
 // 10. Closing

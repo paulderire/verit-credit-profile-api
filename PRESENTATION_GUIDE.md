@@ -48,17 +48,17 @@
 
 - Show Swagger at `/api-docs` and mention `openapi.json`.
 - Point out CRUD transaction routes and status codes: create 201, read/update 200, delete 204, invalid input 400, missing record 404.
-- `/api` endpoints use an API key from environment configuration.
+- `/api` protected endpoints require a valid one-hour bearer token.
 - Login verifies passwords using per-account random salts and scrypt hashes; comparison is timing-safe.
 - SQL parameters prevent injection; error messages do not expose database internals.
 - Lender profile route checks consent and responds 403 if consent is absent.
-- Be candid: classroom login currently verifies credentials but does not issue a token/session; role values are stored, while protected routes share one demo API key.
+- Be candid: bearer tokens are signed and expire after one hour; role values and user-to-borrower ownership are not yet enforced.
 
 ### 6. Live demonstration (2–3 minutes)
 
 Use fictitious/sample values only. The live API and database are hosted on Railway.
 
-1. Open the Postman workspace in Chrome. Use `https://verit-credit-profile-api-production.up.railway.app` as the request base URL and send the configured key in the `x-api-key` header.
+1. Open the Postman workspace in Chrome. Use `https://verit-credit-profile-api-production.up.railway.app` as the request base URL. Register and log in, then send the login response token as `Authorization: Bearer <token>` on protected routes.
 2. Optionally register a sample borrower account with a password of at least 10 characters, then verify login. Explain that this is the classroom credential demonstration.
 3. Create a borrower with `POST /api/borrowers`, for example `{"fullName":"Amina Example","email":"amina@example.test"}`. Copy the numeric `id` from the response (the live deployment returned `4` during verification). Transaction IDs remain UUIDs.
 4. Add an income record (for example RWF 450,000) with a date inside the current six-month period.
@@ -67,16 +67,16 @@ Use fictitious/sample values only. The live API and database are hosted on Railw
 7. Edit a transaction by selecting “Edit in form”, changing the amount/category, then saving.
 8. Delete a sample transaction and show the refreshed list/profile.
 9. Grant consent; show the consent status. In Swagger, call the lender profile endpoint. Withdraw consent and show the 403 response.
-10. Show a validation error (e.g. invalid date) or missing API key if time allows.
+10. Show a validation error (e.g. invalid date) or missing or invalid bearer token if time allows.
 
 If a live database is unavailable, use the Swagger documentation and explain the sequence without claiming live execution.
 
 ### 7. Testing, limits, and next steps (45 seconds)
 
-- Automated checks: 11 tests pass with `npm test`.
-- Postman live check: borrower creation, income and bill entry, consent update, and lender-profile access.
-- Limits: protected calls share a demo API key; login does not issue sessions or enforce account ownership and roles.
-- Next steps for a full service: add identity-bound sessions, role and ownership checks, audit and retention controls, and rate limiting.
+- Automated checks: 12 tests pass with `npm test`.
+- Postman live check: register, log in for a token, use it on protected routes, and retrieve a lender profile.
+- Limits: bearer tokens expire after one hour; roles and account-to-borrower ownership are not yet enforced.
+- Next steps for a full service: add role and ownership checks, token refresh/revocation, audit and retention controls, and rate limiting.
 
 **Closing:** “Verit demonstrates a documented, database-backed REST API with validation, transaction CRUD, password hashing, and consent-aware profile access. Its output is an explanation of recorded activity, not a lending decision.”
 
@@ -98,7 +98,7 @@ Consent is stored on the borrower. The lender profile endpoint checks it before 
 No. It reports the count of months with income, the on-time share of recorded bills, and recorded income minus bills and expenses over six months. It has no trained model or approval threshold.
 
 **What is the current authentication limitation?**  
-Registration and login demonstrate salted password storage and verification, but this assessment build does not issue a session/token or bind borrower records to users. API calls use a shared configured key, so it is a teaching prototype rather than production-grade identity and authorization.
+Registration and login demonstrate salted password storage, verification, and a signed one-hour bearer token. Protected requests validate token signature and expiry. Per-user role authorization and account-to-borrower ownership links remain future work.
 
 **What remains before a full production release?**  
 User sessions, per-user permissions, account-to-borrower ownership, audit and retention rules, and rate limiting.
@@ -109,5 +109,5 @@ User sessions, per-user permissions, account-to-borrower ownership, audit and re
 - [ ] Run `npm test` and report the 11 passing tests.
 - [ ] Rehearse the five Postman requests with the numeric borrower ID returned by the first request.
 - [ ] Use the existing sample borrower if you want an ID starting at `1`; new records continue from the next number.
-- [ ] Use fictional personal details and keep the `x-api-key` secret off slides and screenshots.
-- [ ] Keep the `x-api-key` secret off slides and out of screenshots.
+- [ ] Use fictional personal details.
+- [ ] Keep tokens and secrets off slides and out of screenshots.

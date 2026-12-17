@@ -3,7 +3,7 @@ const path = require('node:path');
 const swaggerUi = require('swagger-ui-express');
 const openApiSpec = require('../openapi.json');
 const { getProfileFactors } = require('./profile');
-const { randomBytes, scryptSync, timingSafeEqual } = require('node:crypto');
+const { createHmac, randomBytes, scryptSync, timingSafeEqual } = require('node:crypto');
 
 function hashPassword(password, salt = randomBytes(16).toString('hex')) {
   return { salt, hash: scryptSync(password, salt, 64).toString('hex') };
@@ -31,12 +31,38 @@ function validateTransaction(input) {
   return null;
 }
 
-function createApp(pool, apiKey) {
+function signAccessToken(user, jwtSecret, ttlSeconds = 3600) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ sub: user.id, role: user.role, iat: now, exp: now + ttlSeconds })).toString('base64url');
+  const signature = createHmac('sha256', jwtSecret).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
+function verifyAccessToken(token, jwtSecret) {
+  if (typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [header, payload, signature] = parts;
+  const expected = createHmac('sha256', jwtSecret).update(`${header}.${payload}`).digest();
+  const actual = Buffer.from(signature, 'base64url');
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+  try {
+    const decodedHeader = JSON.parse(Buffer.from(header, 'base64url').toString());
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    if (decodedHeader.alg !== 'HS256' || decodedHeader.typ !== 'JWT' || typeof claims.sub !== 'string' || !['borrower', 'lender', 'admin'].includes(claims.role) || !Number.isInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000)) return null;
+    return { id: claims.sub, role: claims.role };
+  } catch {
+    return null;
+  }
+}
+
+function createApp(pool, jwtSecret = process.env.JWT_SECRET) {
   if (!pool || typeof pool.query !== 'function') {
     throw new Error('A PostgreSQL-compatible pool is required.');
   }
-  if (!apiKey) {
-    throw new Error('API_KEY must be configured.');
+  if (!jwtSecret || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must contain at least 32 characters.');
   }
 
   const app = express();
@@ -48,14 +74,16 @@ function createApp(pool, apiKey) {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   app.use('/api', (req, res, next) => {
-    if (req.get('x-api-key') !== apiKey) {
-      return res.status(401).json({ error: 'A valid x-api-key header is required.' });
+    if (req.path === '/auth/register' || req.path === '/auth/login') return next();
+    const user = verifyAccessToken(req.get('authorization')?.replace(/^Bearer\s+/i, ''), jwtSecret);
+    if (user) {
+      req.auth = user;
+      return next();
     }
-    next();
+    return res.status(401).json({ error: 'A valid bearer token is required. Use POST /api/auth/login to obtain one.' });
   });
 
-  // Classroom account auth: password hashes are stored with per-user salts.
-  // The demo uses an API-key gate plus user role; production should use expiring sessions/JWTs.
+  // Account auth uses salted password hashes and issues short-lived signed bearer tokens.
   app.post('/api/auth/register', async (req, res, next) => {
     const { fullName, email, password, role = 'borrower' } = req.body || {};
     if (typeof fullName !== 'string' || fullName.trim().length < 2 || fullName.trim().length > 120) return res.status(400).json({ error: 'fullName must contain 2 to 120 characters.' });
@@ -71,7 +99,7 @@ function createApp(pool, apiKey) {
          RETURNING id, full_name AS "fullName", email, role, created_at AS "createdAt"`,
         [fullName.trim(), email.trim().toLowerCase(), hash, salt, role],
       );
-      return res.status(201).json(rows[0]);
+      return res.status(201).json({ ...rows[0], message: 'Account created. Log in to receive a one-hour bearer token.' });
     } catch (error) {
       if (error.code === '23505') return res.status(409).json({ error: 'An account with this email already exists.' });
       next(error);
@@ -88,7 +116,8 @@ function createApp(pool, apiKey) {
       );
       const user = rows[0];
       if (!user || !verifyPassword(password, user.password_salt, user.password_hash)) return res.status(401).json({ error: 'Invalid email or password.' });
-      return res.json({ user: { id: user.id, fullName: user.full_name, email: user.email, role: user.role }, message: 'Credentials verified. This classroom API still requires x-api-key for protected requests.' });
+      const token = signAccessToken(user, jwtSecret);
+      return res.json({ token, tokenType: 'Bearer', expiresIn: 3600, user: { id: user.id, fullName: user.full_name, email: user.email, role: user.role } });
     } catch (error) { next(error); }
   });
 

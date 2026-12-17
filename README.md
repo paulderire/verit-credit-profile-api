@@ -9,7 +9,7 @@ Verit addresses a practical gap for community lenders: limited, scattered financ
 - **Problem:** informal and small community lenders often lack a consistent, consent-based way to review a borrower's recorded cash-flow history.
 - **Borrowers:** maintain a profile and financial activity, and grant or withdraw sharing consent.
 - **Lenders:** review a profile only after the borrower has consented.
-- **Demo operator/admin:** configures the API key and database; admin account self-registration is disabled.
+- **Demo operator/admin:** configures the database and JWT secret; admin account self-registration is disabled.
 - **Objectives:** persist structured data; validate requests; provide CRUD for transactions; protect API access; document routes; and explain results in plain language.
 
 ## Technology and structure
@@ -64,7 +64,7 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Set `DATABASE_URL` to a database and a private `API_KEY` in `.env`. Create the database, then apply SQL migrations and start the app:
+Set `DATABASE_URL` to a database and a private random `JWT_SECRET` (at least 32 characters) in `.env`. Create the database, then apply SQL migrations and start the app:
 
 ```powershell
 npm run db:migrate
@@ -75,13 +75,13 @@ Open <http://localhost:3000> for the demo workspace, <http://localhost:3000/api-
 
 ## API summary
 
-Protected routes require `x-api-key: <API_KEY>`. Authentication routes also sit behind this classroom key.
+Registration and login are public endpoints. Login issues an HS256 bearer token valid for one hour. Use `Authorization: Bearer <token>` on protected routes. `JWT_SECRET` must be a private random value of at least 32 characters. `API_KEY` is accepted only as a temporary signing-secret fallback for existing Railway deployments; set `JWT_SECRET` there to use a separate secret.
 
 | Method | Path | Purpose | Success |
 | --- | --- | --- | --- |
 | GET | `/health` | API/database health | 200 |
 | POST | `/api/auth/register` | Register borrower/lender account; salted scrypt hash | 201 |
-| POST | `/api/auth/login` | Verify credentials; no session/token issued | 200 |
+| POST | `/api/auth/login` | Verify credentials and issue a one-hour bearer token | 200 |
 | POST | `/api/borrowers` | Create borrower | 201 |
 | GET | `/api/borrowers/{borrowerId}` | Read borrower | 200 |
 | PATCH | `/api/borrowers/{borrowerId}/consent` | Grant/withdraw lender sharing | 200 |
@@ -92,13 +92,13 @@ Protected routes require `x-api-key: <API_KEY>`. Authentication routes also sit 
 | GET | `/api/borrowers/{borrowerId}/profile` | Get six-month descriptive profile | 200 |
 | GET | `/api/lender/borrowers/{borrowerId}/profile` | Lender profile; requires consent | 200 / 403 |
 
-Validation errors return 400, missing resources 404, missing/invalid API key 401, and database/server errors 500 with a generic message. Duplicate account email returns 409.
+Validation errors return 400, missing resources 404, missing/invalid/expired bearer token 401, and database/server errors 500 with a generic message. Duplicate account email returns 409.
 
 ### Sample requests
 
 ```http
 POST /api/borrowers
-x-api-key: <API_KEY>
+Authorization: Bearer <token>
 Content-Type: application/json
 
 {"fullName":"Amina Example","email":"amina@example.test"}
@@ -106,7 +106,7 @@ Content-Type: application/json
 
 ```http
 POST /api/borrowers/{borrowerId}/transactions
-x-api-key: <API_KEY>
+Authorization: Bearer <token>
 Content-Type: application/json
 
 {"type":"bill","amount":35000,"category":"utilities","occurredOn":"2026-12-03","billPaidOnTime":true}
@@ -117,19 +117,19 @@ Bills require `billPaidOnTime`; other transaction types must omit it. Amounts mu
 ## Security and limitations
 
 - Environment variables hold secrets and database connection details; `.env` is ignored by Git.
-- API key protects all `/api` routes; SQL is parameterized; input is validated; errors do not reveal database details.
+- Signed bearer tokens protect `/api` routes; SQL is parameterized; input is validated; errors do not reveal database details.
 - Account passwords use Node's built-in scrypt with a unique random salt and timing-safe comparison. Admin self-registration is blocked.
 - Lender profile access checks borrower consent before retrieving activity.
-- **Demonstration limitation:** account login verifies credentials but does not issue a session/token; account roles are stored but are not yet used for per-user route authorization. All protected calls share the classroom API key. A production deployment needs real identity-bound sessions/tokens, role checks, ownership links, TLS, rate limiting, audit and retention policy, and a privacy/security review.
+- **Demonstration limitation:** access tokens are signed and expire after one hour, but roles are not yet used for per-user route authorization and accounts are not linked to borrower records. A production deployment also needs refresh/revocation, rate limiting, audit and retention policy, and a privacy/security review.
 - Use synthetic records only. Profile thresholds are illustrative and are not validated lending criteria.
 
 ## Verification
 
-Run `npm test`. The tests cover auth and salted password storage, admin self-registration rejection, API key enforcement, consent gating, transaction CRUD routing, input validation, OpenAPI availability, and descriptive profile calculations. Database migration and live PostgreSQL checks require working credentials in `.env`.
+Run `npm test`. The tests cover auth and salted password storage, admin self-registration rejection, token signature and expiry validation, consent gating, transaction CRUD routing, input validation, OpenAPI availability, and descriptive profile calculations. Database migration and live PostgreSQL checks require working credentials in `.env`.
 
 ## Deployment
 
 Production API: `https://verit-credit-profile-api-production.up.railway.app`  
 Swagger UI: `https://verit-credit-profile-api-production.up.railway.app/api-docs/`
 
-Railway applies pending migrations before starting the service. `npm start` also checks for pending migrations, so the API will not start before its schema is ready. Migration `003_sequential_borrower_ids.sql` converts existing borrower and transaction references without deleting records, keeps each old borrower UUID in `legacy_uuid`, and assigns new borrower IDs from the next sequence value. Keep `DATABASE_URL` and `API_KEY` as host secrets and out of source control.
+Railway applies pending migrations before starting the service. `npm start` also checks for pending migrations, so the API will not start before its schema is ready. Migration `003_sequential_borrower_ids.sql` converts existing borrower and transaction references without deleting records, keeps each old borrower UUID in `legacy_uuid`, and assigns new borrower IDs from the next sequence value. Set `DATABASE_URL` and a private random `JWT_SECRET` as Railway variables; never commit them.
