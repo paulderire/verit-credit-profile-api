@@ -5,7 +5,7 @@
   "description": "A teaching API for explainable cash-flow profiles",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node scripts/migrate.js && node src/server.js",
     "dev": "node --watch src/server.js",
     "db:migrate": "node scripts/migrate.js",
     "test": "node --test"
