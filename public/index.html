@@ -76,7 +76,10 @@
             <label class="check-row"><input type="checkbox" name="sources" value="regular_payments">Regular payments</label>
             <label class="check-row"><input type="checkbox" name="sources" value="manual">Manual entries</label>
           </fieldset>
-          <button class="button button-dark" type="submit">Save consent</button>
+          <div class="inline-field">
+            <button id="preview-consent" class="button button-light" type="button">Preview lender view</button>
+            <button class="button button-dark" type="submit">Save consent</button>
+          </div>
         </form>
         <div id="share-list" class="transaction-list"></div>
       </section>
@@ -97,15 +100,24 @@
       </section>
     </section>
     <section id="lender-panel" class="panel hidden">
-      <h2>Review a shared profile</h2>
-      <form id="lender-form">
-        <label for="lender-borrower-id">Profile ID from the borrower</label>
-        <input id="lender-borrower-id" name="borrowerId" type="number" min="1" max="2147483647" step="1" required>
-        <button class="button button-dark" type="submit">Open profile</button>
-      </form>
+      <h2>Profiles shared with you</h2>
+      <button id="refresh-lender" class="button button-light" type="button">Refresh list</button>
+      <div id="lender-shares" class="transaction-list" aria-live="polite"></div>
+      <details>
+        <summary>Look up by profile ID</summary>
+        <form id="lender-form">
+          <label for="lender-borrower-id">Profile ID from the borrower</label>
+          <input id="lender-borrower-id" name="borrowerId" type="number" min="1" max="2147483647" step="1" required>
+          <button class="button button-dark" type="submit">Open profile</button>
+        </form>
+      </details>
     </section>
     <section id="profile-content" class="panel profile-panel hidden" aria-live="polite">
-      <h2 id="profile-name-display">Credit profile</h2>
+      <div id="preview-banner" class="hidden">
+        <p>Preview from the selected sources. Save consent to share this view.</p>
+        <button id="close-preview" class="button button-light" type="button">Show full profile</button>
+      </div>
+      <h2 id="profile-name-display" tabindex="-1">Credit profile</h2>
       <p id="profile-summary"></p><p id="profile-coverage"></p>
       <div class="factor-grid">
         <article class="factor-card"><span class="factor-label">Income consistency</span><strong id="income-value"></strong><span id="income-detail" class="factor-detail"></span></article>

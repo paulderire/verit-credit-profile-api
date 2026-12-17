@@ -182,3 +182,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 25px
 .topbar-right a { color: var(--green); font-weight: 600; font-size: .85rem; }
 .panel > h2 { margin: 0 0 .75rem; }
 .panel > p { line-height: 1.5; }
+#preview-banner { background: var(--green-soft); border-radius: .5rem; margin-bottom: 1rem; padding: .85rem; }
+#preview-banner p { margin-bottom: .5rem; }
+#lender-panel details { margin-top: 1rem; }
+#lender-panel summary { cursor: pointer; }

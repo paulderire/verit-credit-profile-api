@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Verit Credit Profile API",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Explainable cash-flow profiles for lending without collateral. Borrowers manage their own records and share source-scoped summaries with selected lenders."
   },
   "servers": [
@@ -599,7 +599,7 @@
           "Profiles"
         ],
         "summary": "Get a borrower's explainable profile",
-        "description": "Returns descriptive income consistency, bill payment regularity, and cash-flow factors for the six-month window. This is not a credit score or a lending recommendation. Requires a borrower access token. Profile routes are restricted to the owner.",
+        "description": "Returns the full profile for the owner by default. Pass source once per selected source to preview the factors that would be shared. Previewing has no effect on lender access.",
         "security": [
           {
             "BearerAuth": []
@@ -615,6 +615,26 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Optional sources for the preview",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/components/schemas/Source"
+              }
+            },
+            "example": [
+              "bank",
+              "mobile_money"
+            ]
           }
         ],
         "responses": {
@@ -980,6 +1000,103 @@
           }
         },
         "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      }
+    },
+    "/api/lender/borrowers": {
+      "get": {
+        "tags": [
+          "Profiles"
+        ],
+        "summary": "List profiles shared with the signed-in lender",
+        "description": "Returns only active grants to this lender. Use the borrowerId to request the source-scoped profile.",
+        "responses": {
+          "200": {
+            "description": "Currently shared profiles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "count"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "borrowerId",
+                          "fullName",
+                          "profileType",
+                          "includedSources",
+                          "sharedAt"
+                        ],
+                        "properties": {
+                          "borrowerId": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "profileType": {
+                            "type": "string",
+                            "enum": [
+                              "individual",
+                              "business"
+                            ]
+                          },
+                          "includedSources": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/Source"
+                            }
+                          },
+                          "sharedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "borrowerId": 1,
+                      "fullName": "Kigali Sample Shop",
+                      "profileType": "business",
+                      "includedSources": [
+                        "bank"
+                      ],
+                      "sharedAt": "2026-12-01T09:00:00Z"
+                    }
+                  ],
+                  "count": 1
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Lender role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/lender/borrowers/{borrowerId}/profile": {

@@ -57,6 +57,8 @@ test('imports statements and enforces account, lender, and source boundaries in 
   await call(path, 404, anotherBorrower);
   await call(`${path}/transactions`, 403, lender);
   await call(lenderPath, 403, lender);
+  assert.deepEqual(await call('/api/lender/borrowers', 200, lender), { items: [], count: 0 });
+  await call('/api/lender/borrowers', 403, owner);
   const date = new Date().toISOString().slice(0, 10);
   const csv = `reference,type,amount,category,occurredOn,billPaidOnTime\n001,income,1250.10,"Sales, Kigali",${date},\n002,bill,200,Electricity,${date},true\n`;
   const bankImport = { token: owner.token, method: 'POST', body: { source: 'bank', csv } };
@@ -84,10 +86,26 @@ test('imports statements and enforces account, lender, and source boundaries in 
   assert.equal(own.coverage.transactionCount, 3);
   assert.equal(own.factors.cashFlow.netCashFlow, 1350.1);
 
+  const filtered = await call(`${path}/profile?source=bank`, 200, owner);
+  assert.equal(filtered.factors.cashFlow.netCashFlow, 1050.1);
+  const combined = await call(`${path}/profile?source=bank&source=mobile_money`, 200, owner);
+  assert.equal(combined.factors.cashFlow.netCashFlow, 1350.1);
+  await call(`${path}/profile?source=bank&source=bank`, 400, owner);
+  await call(`${path}/profile?source=unknown`, 400, owner);
+  await call(`${path}/profile?source=bank`, 404, anotherBorrower);
+  assert.deepEqual(await call(`${path}/shares`, 200, owner), { items: [] });
+
   const consent = { token: owner.token, method: 'PATCH', body: { lenderEmail: lender.email, sharingConsent: true, sources: ['bank'] } };
   await call(`${path}/consent`, 404, { ...consent, token: anotherBorrower.token });
   await call(`${path}/consent`, 200, consent);
+  const inbox = await call('/api/lender/borrowers', 200, lender);
+  assert.equal(inbox.count, 1);
+  assert.equal(inbox.items[0].borrowerId, profile.id);
+  assert.deepEqual(inbox.items[0].includedSources, ['bank']);
+  assert.equal(inbox.items[0].email, undefined);
+  assert.deepEqual(await call('/api/lender/borrowers', 200, anotherLender), { items: [], count: 0 });
   const shared = await call(lenderPath, 200, lender);
+  assert.deepEqual(shared, filtered);
   assert.equal(shared.factors.cashFlow.netCashFlow, 1050.1);
   assert.equal(shared.factors.billPaymentRegularity.onTimeRate, 1);
   assert.deepEqual(shared.coverage.sources, [{ source: 'bank', count: 2 }]);
@@ -96,6 +114,7 @@ test('imports statements and enforces account, lender, and source boundaries in 
   await call(lenderPath, 403, anotherLender);
   await call(`${path}/consent`, 200, { ...consent, body: { ...consent.body, sharingConsent: false } });
   await call(lenderPath, 403, lender);
+  assert.deepEqual(await call('/api/lender/borrowers', 200, lender), { items: [], count: 0 });
   await call(path, 204, { token: owner.token, method: 'DELETE' });
   await call(path, 404, owner);
 });

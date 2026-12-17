@@ -10,6 +10,9 @@ const sourceNames = {
 let session = null;
 let activeId = '';
 let selection = 0;
+let previewRevision = 0;
+let fullProfile = null;
+let previewActive = false;
 let noticeTimer;
 
 function notify(message, error = false) {
@@ -87,12 +90,16 @@ function setSession(value) {
   $('account-form').reset();
   $('borrower-form').reset();
   $('lender-form').reset();
+  $('lender-shares').replaceChildren();
   visible('notice', false);
 }
 
 function selectProfile(id) {
   selection += 1;
   activeId = id;
+  previewRevision += 1;
+  fullProfile = null;
+  previewActive = false;
   for (const panel of ['import-panel', 'consent-panel', 'transaction-panel']) visible(panel, Boolean(id));
   visible('profile-content', false);
   $('share-list').replaceChildren();
@@ -120,7 +127,8 @@ async function loadBorrowers(preferred) {
   if (activeId) await refreshBorrower();
 }
 
-function renderProfile(profile) {
+function renderProfile(profile, preview = false) {
+  visible('preview-banner', preview);
   const { factors, coverage } = profile;
   $('profile-name-display').textContent = profile.fullName;
   $('profile-summary').textContent = `Profile #${profile.borrowerId} · ${profile.profileType} · ${profile.period.start} to ${profile.period.end}`;
@@ -200,6 +208,8 @@ function renderTransactions(items) {
 async function refreshBorrower() {
   if (!activeId) return;
   const revision = ++selection;
+  previewRevision += 1;
+  previewActive = false;
   const path = borrowerPath();
   const [profile, shares, transactions] = await Promise.all([
     request(`${path}/profile`),
@@ -207,7 +217,8 @@ async function refreshBorrower() {
     request(`${path}/transactions`),
   ]);
   if (revision !== selection) return;
-  renderProfile(profile);
+  fullProfile = profile;
+  if (!previewActive) renderProfile(profile);
   renderShares(shares.items);
   renderTransactions(transactions.items);
 }
@@ -224,6 +235,7 @@ handleForm('account-form', async (data) => {
   const result = await request('/api/auth/login', 'POST', Object.fromEntries(data));
   setSession(result);
   if (result.user.role === 'borrower') await loadBorrowers();
+  if (result.user.role === 'lender') await refreshLender();
 });
 
 $('sign-out').addEventListener('click', () => setSession(null));
@@ -284,9 +296,76 @@ handleForm('consent-form', async (data) => {
   notify(`Consent saved for profile #${activeId}.`);
 });
 
-handleForm('lender-form', async (data) => {
+function showFullProfile() {
+  previewActive = false;
+  previewRevision += 1;
+  if (fullProfile) renderProfile(fullProfile);
+  else visible('profile-content', false);
+}
+
+$('consent-form').addEventListener('change', (event) => {
+  if (event.target.name === 'sources') showFullProfile();
+});
+$('close-preview').addEventListener('click', () => {
+  showFullProfile();
+  $('preview-consent').focus();
+});
+$('preview-consent').addEventListener('click', async () => {
+  visible('notice', false);
+  const sources = new FormData($('consent-form')).getAll('sources');
+  if (!sources.length) {
+    notify('Choose at least one source to preview.', true);
+    return;
+  }
+  const revision = ++previewRevision;
+  previewActive = true;
+  const query = new URLSearchParams(sources.map((source) => ['source', source]));
+  try {
+    const profile = await request(`${borrowerPath()}/profile?${query}`);
+    if (revision !== previewRevision) return;
+    renderProfile(profile, true);
+    $('profile-name-display').focus();
+  } catch (error) {
+    if (revision === previewRevision) showFullProfile();
+    notify(error.message, true);
+  }
+});
+
+async function openLenderProfile(id) {
+  visible('notice', false);
   const revision = ++selection;
   visible('profile-content', false);
-  const profile = await request(`/api/lender/borrowers/${encodeURIComponent(data.get('borrowerId'))}/profile`);
-  if (revision === selection) renderProfile(profile);
+  const profile = await request(`/api/lender/borrowers/${encodeURIComponent(id)}/profile`);
+  if (revision === selection) {
+    renderProfile(profile);
+    $('profile-name-display').focus();
+  }
+}
+
+async function refreshLender() {
+  const revision = ++selection;
+  visible('profile-content', false);
+  const list = $('lender-shares');
+  list.replaceChildren();
+  const { items } = await request('/api/lender/borrowers');
+  if (revision !== selection) return;
+  if (!items.length) list.textContent = 'No profiles have been shared with you.';
+  for (const item of items) {
+    const row = document.createElement('article');
+    row.className = 'transaction-item';
+    const label = document.createElement('strong');
+    label.textContent = item.fullName;
+    const detail = document.createElement('span');
+    detail.textContent = `#${item.borrowerId} · ${item.profileType} · ${item.includedSources.map((source) => sourceNames[source]).join(', ')}`;
+    const controls = document.createElement('div');
+    controls.className = 'transaction-actions';
+    controls.append(action('Review profile', () => openLenderProfile(item.borrowerId)));
+    row.append(label, detail, controls);
+    list.append(row);
+  }
+}
+
+$('refresh-lender').addEventListener('click', async () => {
+  try { await refreshLender(); } catch (error) { notify(error.message, true); }
 });
+handleForm('lender-form', (data) => openLenderProfile(data.get('borrowerId')));

@@ -77,9 +77,10 @@ Open the workspace at `http://localhost:3000`, Swagger at `/api-docs/`, or the s
 | GET / POST | `/api/borrowers/:id/transactions` | Owner · list / create transactions · 200 / 201 |
 | PATCH / DELETE | `/api/borrowers/:id/transactions/:transactionId` | Owner · correct / delete transaction · 200 / 204 |
 | POST | `/api/borrowers/:id/imports` | Owner · import statement · 201, or 200 when every reference already exists |
-| GET | `/api/borrowers/:id/profile` | Owner · summary of all sources · 200 |
+| GET | `/api/borrowers/:id/profile` | Owner · full summary or preview using repeated `source` query parameters · 200 |
 | GET | `/api/borrowers/:id/shares` | Owner · list active lender grants · 200 |
 | PATCH | `/api/borrowers/:id/consent` | Owner · grant, replace, or withdraw a named lender’s access · 200 |
+| GET | `/api/lender/borrowers` | Lender · list profiles with active grants · 200 |
 | GET | `/api/lender/borrowers/:id/profile` | Lender · read summary for approved sources · 200 or 403 |
 
 Invalid input returns 400, missing or invalid authentication returns 401, the wrong role or missing lender consent returns 403, unavailable owner resources return 404, duplicate account email returns 409, and oversized bodies return 413.
@@ -98,7 +99,9 @@ For bill records, set `billPaidOnTime` only when you know whether the payment wa
 
 ### Sharing and interpreting a profile
 
-Send `{"lenderEmail":"lender@example.test","sharingConsent":true,"sources":["bank"]}` to the profile’s consent route. The named lender can request a summary calculated from bank records only. Changing the source list replaces the previous grant. Sending the email and `"sharingConsent":false` withdraws access. Grants apply to the current profile, including later records from approved sources. The lender response includes the profile name, type, summary, and source coverage. Contact details and raw activity remain in the borrower's workspace.
+Use **Preview lender view** after selecting sources to review the scoped profile before granting consent. In the API, request `/api/borrowers/:id/profile?source=bank&source=mobile_money` to preview those sources.
+
+Send `{"lenderEmail":"lender@example.test","sharingConsent":true,"sources":["bank"]}` to the profile’s consent route. The grant appears under **Profiles shared with you** for the named lender, who can request a summary calculated from bank records only. Changing the source list replaces the previous grant. Sending the email and `"sharingConsent":false` withdraws access. Grants apply to the current profile, including later records from approved sources. The lender response includes the profile name, type, summary, and source coverage. Contact details and raw activity remain in the borrower's workspace.
 
 The profile covers the current UTC month through today and the five preceding months. It shows months with income, the proportion of recorded bills paid on time, net income after recorded outgoings, and how often the monthly balance was positive or negative. Months without data are shown explicitly and excluded from the stability comparison. Displayed totals depend on the completeness and accuracy of the submitted records.
 

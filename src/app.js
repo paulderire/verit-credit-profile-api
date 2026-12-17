@@ -26,6 +26,11 @@ const IMPORT_SOURCES = ['bank', 'mobile_money', 'regular_payments'];
 const SOURCES = ['manual', ...IMPORT_SOURCES];
 const BORROWER_FIELDS = 'id, full_name AS "fullName", email, profile_type AS "profileType", created_at AS "createdAt"';
 
+function validSources(sources) {
+  return Array.isArray(sources) && sources.length > 0 && sources.length <= SOURCES.length
+    && new Set(sources).size === sources.length && sources.every((source) => SOURCES.includes(source));
+}
+
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 function validateTransaction(input) {
@@ -234,8 +239,7 @@ function createApp(pool, jwtSecret = process.env.JWT_SECRET) {
         || typeof sharingConsent !== 'boolean') {
       return res.status(400).json({ error: 'Provide a valid lenderEmail and a boolean sharingConsent.' });
     }
-    if (sharingConsent && (!Array.isArray(sources) || sources.length < 1 || sources.length > SOURCES.length
-        || new Set(sources).size !== sources.length || !sources.every((source) => SOURCES.includes(source)))) {
+    if (sharingConsent && !validSources(sources)) {
       return res.status(400).json({ error: 'Choose one or more distinct financial sources to share.' });
     }
     const email = lenderEmail.trim().toLowerCase();
@@ -382,18 +386,37 @@ function createApp(pool, jwtSecret = process.env.JWT_SECRET) {
   });
 
   app.get('/api/borrowers/:borrowerId/profile', async (req, res, next) => {
+    const { source } = req.query;
+    const sources = source === undefined ? SOURCES : [].concat(source);
+    if (!validSources(sources)) return res.status(400).json({ error: 'Choose one or more distinct financial sources.' });
     try {
       const now = new Date();
       const { rows } = await pool.query(
         `SELECT type, amount, occurred_on::text, bill_paid_on_time, source
-         FROM transactions WHERE borrower_id = $1 AND occurred_on >= $2 AND occurred_on <= $3`,
-        [req.borrower.id, ...getProfileWindow(now)],
+         FROM transactions
+         WHERE borrower_id = $1 AND occurred_on >= $2 AND occurred_on <= $3 AND source = ANY($4::text[])`,
+        [req.borrower.id, ...getProfileWindow(now), sources],
       );
-      res.json(buildProfile(req.borrower, rows, SOURCES, now));
+      res.json(buildProfile(req.borrower, rows, sources, now));
     } catch (error) { next(error); }
   });
 
-  app.get('/api/lender/borrowers/:borrowerId/profile', requireRole('lender'), async (req, res, next) => {
+  app.use('/api/lender', requireRole('lender'));
+
+  app.get('/api/lender/borrowers', async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT b.id AS "borrowerId", b.full_name AS "fullName", b.profile_type AS "profileType",
+                s.sources AS "includedSources", s.updated_at AS "sharedAt"
+         FROM profile_shares s JOIN borrowers b ON b.id = s.borrower_id
+         WHERE s.lender_id = $1 ORDER BY s.updated_at DESC, b.id`,
+        [req.auth.id],
+      );
+      res.json({ items: rows, count: rows.length });
+    } catch (error) { next(error); }
+  });
+
+  app.get('/api/lender/borrowers/:borrowerId/profile', async (req, res, next) => {
     if (!validBorrowerId(req.params.borrowerId)) return res.status(400).json({ error: 'borrowerId must be a positive integer.' });
     try {
       const now = new Date();

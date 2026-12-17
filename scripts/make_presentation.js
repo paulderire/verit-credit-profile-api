@@ -156,10 +156,10 @@ function bulletRows(slide, rows, x, y, w, fontSize = 17, gap = 0.67) {
 // 8. Demo sequence
 {
   const s = pptx.addSlide('BASE'); title(s, '07 · Demonstration', 'A short, reliable live walkthrough', 'Use fictitious data and have the server/database ready before presenting.');
-  const steps=[['1','Create a profile'],['2','Import a statement'],['3','Review cash flow'],['4','Grant one source'],['5','Open lender view'],['6','Withdraw and retry']];
+  const steps=[['1','Create a profile'],['2','Import a statement'],['3','Review cash flow'],['4','Preview and share'],['5','Open lender view'],['6','Withdraw and retry']];
   steps.forEach((it,i)=>{const col=i%3,row=Math.floor(i/3),x=0.84+col*4.18,y=2.55+row*1.62;card(s,x,y,3.72,1.2,(i===3||i===4)?C.pale:C.white);s.addShape(pptx.ShapeType.ellipse,{x:x+0.18,y:y+0.3,w:0.48,h:0.48,line:{color:C.green,transparency:100},fill:{color:C.green}});txt(s,it[0],x+0.18,y+0.41,0.48,0.2,{fontSize:12,bold:true,color:C.white,align:'center'});txt(s,it[1],x+0.84,y+0.37,2.63,0.35,{fontSize:16,bold:true});});
   txt(s,'Backup: Swagger docs + explain the expected HTTP response if live DB access fails.',1.05,6.14,11.2,0.4,{fontSize:14,bold:true,color:C.green,align:'center'});
-  s.addNotes('Use synthetic borrower and lender accounts. Import the sample CSV, demonstrate transaction CRUD, open the borrower profile, then show 403 in the lender view. Grant bank access, show the lender summary, withdraw access, and show 403 again.');
+  s.addNotes('Use synthetic borrower and lender accounts. Import the sample CSV, demonstrate transaction CRUD, open the borrower profile, then show 403 in the lender view. Preview the bank-only view, then grant access. Open the profile in the lender’s shared list, withdraw access, and show that the listing disappears and the direct route returns 403.');
 }
 
 // 9. Testing / limitations
@@ -170,7 +170,7 @@ function bulletRows(slide, rows, x, y, w, fontSize = 17, gap = 0.67) {
   bulletRows(s,['13 automated tests pass with PostgreSQL', 'Duplicate imports are skipped on retry', 'Consent scope and withdrawal are verified'],1.06,3.2,4.9,14,0.73);
   txt(s,'NEXT FOR PRODUCTION READINESS',7.05,2.68,4.9,0.28,{fontSize:12,bold:true,charSpacing:1.1,color:C.green});
   bulletRows(s,['Verify provider statements and lender institutions', 'Add audit and retention controls', 'Complete regulatory and underwriting review'],7.05,3.2,5.0,14,0.73);
-  txt(s,'Deployment checks: Railway /health and Swagger version 2.0.0',0.9,6.39,11.8,0.35,{fontSize:13,bold:true,color:C.green,align:'center'});
+  txt(s,'Deployment checks: Railway /health and the Swagger version',0.9,6.39,11.8,0.35,{fontSize:13,bold:true,color:C.green,align:'center'});
   s.addNotes('Use Railway health and Swagger to verify which build is live. Describe the PostgreSQL and browser tests. Direct provider verification, lender verification and jurisdiction-specific review are prerequisites for real customer use.');
 }
 
