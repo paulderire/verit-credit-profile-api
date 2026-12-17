@@ -167,3 +167,18 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 25px
   .factor-card strong { margin: 8px 0 4px; }
   .consent-row { align-items: flex-start; flex-direction: column; }
 }
+
+#account-panel, #lender-panel { max-width: 42rem; margin-bottom: 1.5rem; }
+#account-panel details, #profile-content, #transaction-panel h3, .transaction-list { margin-top: 1.25rem; }
+#account-panel summary { cursor: pointer; }
+#active-borrower { margin-bottom: 1rem; }
+#consent-form fieldset { display: grid; gap: .35rem; margin: 0; padding: .7rem; border: 1px solid currentColor; border-radius: .4rem; }
+#consent-form fieldset label { justify-content: flex-start; }
+.monthly-table { overflow-x: auto; }
+.monthly-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.monthly-table th, .monthly-table td { padding: .5rem; border-bottom: 1px solid #d7ddd1; }
+.monthly-table caption { text-align: left; padding: .5rem; }
+
+.topbar-right a { color: var(--green); font-weight: 600; font-size: .85rem; }
+.panel > h2 { margin: 0 0 .75rem; }
+.panel > p { line-height: 1.5; }

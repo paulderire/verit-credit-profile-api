@@ -1,166 +1,123 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f6f2">
-    <title>Verit | Credit profile workspace</title>
-    <link rel="stylesheet" href="./styles.css">
-    <script src="./app.js" defer></script>
-  </head>
-  <body>
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Verit home">
-        <span class="brand-mark" aria-hidden="true">v</span>
-        <span>verit<span class="brand-dot">.</span></span>
-      </a>
-      <div class="topbar-right">
-        <span class="environment"><span class="status-dot"></span> DEMO WORKSPACE</span>
-        <label class="api-key-field" for="api-key">API key
-          <input id="api-key" type="password" placeholder="Enter your API key" autocomplete="off">
-        </label>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Verit | Credit profile workspace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Verit home"><span class="brand-mark" aria-hidden="true">v</span><span>verit<span class="brand-dot">.</span></span></a>
+    <div class="topbar-right">
+      <a href="/api-docs/">API documentation</a>
+      <span id="session-label"></span>
+      <button id="sign-out" class="button button-light hidden" type="button">Sign out</button>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="intro">
+      <h1>Show how you <span>manage money.</span></h1>
+      <p>Turn everyday financial activity into an explainable credit profile for lenders considering loans without collateral.</p>
+    </section>
+    <section id="account-panel" class="panel">
+      <h2>Access your workspace</h2>
+      <form id="account-form">
+        <div class="form-grid">
+          <div><label for="account-email">Email</label><input id="account-email" name="email" type="email" autocomplete="username" required></div>
+          <div><label for="account-password">Password</label><input id="account-password" name="password" type="password" autocomplete="current-password" required></div>
+        </div>
+        <button class="button button-dark" type="submit">Sign in</button>
+      </form>
+      <details>
+        <summary>Create an assessment account</summary>
+        <form id="register-form">
+          <label for="register-name">Name</label><input id="register-name" name="fullName" minlength="2" maxlength="120" required>
+          <div class="form-grid">
+            <div><label for="register-email">Email</label><input id="register-email" name="email" type="email" autocomplete="email" required></div>
+            <div><label for="register-password">Password (10 or more characters)</label><input id="register-password" name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required></div>
+          </div>
+          <label for="register-role">Account role</label><select id="register-role" name="role"><option value="borrower">Borrower</option><option value="lender">Lender</option></select>
+          <button class="button button-light" type="submit">Register</button>
+        </form>
+      </details>
+    </section>
+    <section id="borrower-tools" class="workspace hidden" aria-label="Borrower workspace">
+      <section class="panel borrower-panel">
+        <h2>Your profiles</h2>
+        <label for="active-borrower">Select a profile</label><select id="active-borrower"></select>
+        <form id="borrower-form">
+          <label for="profile-name">Person or business name</label><input id="profile-name" name="fullName" minlength="2" maxlength="120" required>
+          <label for="profile-type">Profile type</label><select id="profile-type" name="profileType"><option value="individual">Individual</option><option value="business">Business</option></select>
+          <button class="button button-dark" type="submit">Create profile</button>
+        </form>
+      </section>
+      <section id="import-panel" class="panel transaction-panel hidden">
+        <h2>Import financial activity</h2>
+        <p>Upload a normalized RWF statement. Exclude transfers between your own accounts and records already counted in another statement.</p>
+        <form id="import-form">
+          <label for="import-source">Source</label>
+          <select id="import-source" name="source"><option value="bank">Bank account</option><option value="mobile_money">Mobile money</option><option value="regular_payments">Regular payments</option></select>
+          <label for="statement">CSV file</label><input id="statement" name="statement" type="file" accept=".csv,text/csv" required>
+          <div class="inline-field"><button class="button button-dark" type="submit">Import CSV</button><button id="download-sample" class="button button-light" type="button">Sample CSV</button></div>
+        </form>
+      </section>
+      <section id="consent-panel" class="panel hidden">
+        <h2>Share with a lender</h2>
+        <p>The lender can see your profile and factors calculated from the selected sources, including future records from those sources. Raw transactions stay in your workspace.</p>
+        <form id="consent-form">
+          <label for="lender-email">Lender account email</label><input id="lender-email" name="lenderEmail" type="email" required>
+          <fieldset>
+            <legend>Sources to share</legend>
+            <label class="check-row"><input type="checkbox" name="sources" value="bank">Bank account</label>
+            <label class="check-row"><input type="checkbox" name="sources" value="mobile_money">Mobile money</label>
+            <label class="check-row"><input type="checkbox" name="sources" value="regular_payments">Regular payments</label>
+            <label class="check-row"><input type="checkbox" name="sources" value="manual">Manual entries</label>
+          </fieldset>
+          <button class="button button-dark" type="submit">Save consent</button>
+        </form>
+        <div id="share-list" class="transaction-list"></div>
+      </section>
+      <section id="transaction-panel" class="panel hidden">
+        <h2>Record a transaction</h2>
+        <form id="transaction-form">
+          <div class="form-grid">
+            <div><label for="transaction-type">Type</label><select id="transaction-type" name="type"><option value="income">Income</option><option value="bill">Bill</option><option value="expense">Expense</option></select></div>
+            <div><label for="amount">Amount (RWF)</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+          </div>
+          <label for="category">Category</label><input id="category" name="category" maxlength="80" required>
+          <label for="occurred-on">Date</label><input id="occurred-on" name="occurredOn" type="date" required>
+          <label id="paid-on-time-wrap" class="check-row hidden"><input id="bill-paid-on-time" name="billPaidOnTime" type="checkbox"> Paid on time</label>
+          <div class="inline-field"><button class="button button-dark" type="submit">Save transaction</button><button id="cancel-edit" class="button button-light hidden" type="button">Cancel edit</button></div>
+        </form>
+        <h3>Recorded activity</h3>
+        <div id="transaction-list" class="transaction-list"></div>
+      </section>
+    </section>
+    <section id="lender-panel" class="panel hidden">
+      <h2>Review a shared profile</h2>
+      <form id="lender-form">
+        <label for="lender-borrower-id">Profile ID from the borrower</label>
+        <input id="lender-borrower-id" name="borrowerId" type="number" min="1" max="2147483647" step="1" required>
+        <button class="button button-dark" type="submit">Open profile</button>
+      </form>
+    </section>
+    <section id="profile-content" class="panel profile-panel hidden" aria-live="polite">
+      <h2 id="profile-name-display">Credit profile</h2>
+      <p id="profile-summary"></p><p id="profile-coverage"></p>
+      <div class="factor-grid">
+        <article class="factor-card"><span class="factor-label">Income consistency</span><strong id="income-value"></strong><span id="income-detail" class="factor-detail"></span></article>
+        <article class="factor-card"><span class="factor-label">Bill payments</span><strong id="bill-value"></strong><span id="bill-detail" class="factor-detail"></span></article>
+        <article class="factor-card factor-cashflow"><span class="factor-label">Net cash flow</span><strong id="cashflow-value"></strong><span id="cashflow-detail" class="factor-detail"></span></article>
       </div>
-    </header>
-
-    <main class="layout">
-      <section class="intro">
-        <div class="eyebrow"><span class="eyebrow-line"></span> CASH-FLOW CREDIT PROFILE</div>
-        <h1>A clearer picture<br>of <span>creditworthiness.</span></h1>
-        <p>Explore the financial patterns behind a profile. Transparent, explainable, and built around consent.</p>
-        <div class="intro-note"><span aria-hidden="true">✳</span> Demo only. Profile factors are descriptive and are not a credit score or lending decision.</div>
-      </section>
-
-      <section class="workspace" aria-label="Borrower workspace">
-        <section class="panel borrower-panel">
-          <div class="panel-heading"><div><span class="step">00 / ACCOUNT</span><h2>Verify credentials</h2></div></div>
-          <p class="panel-copy">Demo accounts use salted password hashes. The protected API also requires the classroom API key above.</p>
-          <form id="account-form">
-            <label for="account-name">Full name <span class="optional">REGISTRATION ONLY</span></label>
-            <input id="account-name" name="fullName" placeholder="e.g. Amina Uwase">
-            <label for="account-email">Email</label>
-            <input id="account-email" name="email" type="email" placeholder="amina@example.test" required>
-            <label for="account-password">Password <span class="optional">10+ CHARACTERS</span></label>
-            <input id="account-password" name="password" type="password" minlength="10" required>
-            <label for="account-role">Account role</label>
-            <select id="account-role" name="role"><option value="borrower">Borrower</option><option value="lender">Lender</option></select>
-            <div class="inline-field"><button id="register-account" class="button button-light" type="button">Register</button><button class="button button-dark" type="submit">Verify login</button></div>
-          </form>
-          <div id="account-result" class="borrower-card hidden" aria-live="polite"></div>
-        </section>
-        <section class="panel borrower-panel">
-          <div class="panel-heading">
-            <div>
-              <span class="step">01 / BORROWER</span>
-              <h2>Start a profile</h2>
-            </div>
-            <span class="heading-icon" aria-hidden="true">↗</span>
-          </div>
-          <form id="borrower-form">
-            <label for="full-name">Full name</label>
-            <input id="full-name" name="fullName" placeholder="e.g. Amina Uwase" required>
-            <label for="email">Email <span class="optional">OPTIONAL</span></label>
-            <input id="email" name="email" type="email" placeholder="amina@example.com">
-            <button class="button button-dark" type="submit">Create borrower <span aria-hidden="true">→</span></button>
-          </form>
-          <div id="borrower-card" class="borrower-card hidden" aria-live="polite"></div>
-          <div class="divider"></div>
-          <form id="lookup-form">
-            <label for="borrower-id">Or open an existing borrower</label>
-            <div class="inline-field">
-              <input id="borrower-id" name="borrowerId" placeholder="Paste borrower ID" required>
-              <button class="button button-light" type="submit">Open</button>
-            </div>
-          </form>
-        </section>
-
-        <section class="panel transaction-panel">
-          <div class="panel-heading">
-            <div>
-              <span class="step">02 / FINANCIAL ACTIVITY</span>
-              <h2>Add a transaction</h2>
-            </div>
-            <span class="heading-icon" aria-hidden="true">＋</span>
-          </div>
-          <p class="panel-copy">Add sample activity to build a six-month profile. Use fictional data only.</p>
-          <form id="transaction-form">
-            <div class="form-grid">
-              <div>
-                <label for="transaction-type">Activity type</label>
-                <select id="transaction-type" name="type">
-                  <option value="income">Income</option>
-                  <option value="bill">Bill payment</option>
-                  <option value="expense">Expense</option>
-                </select>
-              </div>
-              <div>
-                <label for="amount">Amount <span class="optional">RWF</span></label>
-                <input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="450,000" required>
-              </div>
-            </div>
-            <label for="category">Category</label>
-            <input id="category" name="category" placeholder="e.g. business, rent, utilities" required>
-            <label for="occurred-on">Date</label>
-            <input id="occurred-on" name="occurredOn" type="date" required>
-            <label id="paid-on-time-wrap" class="check-row hidden">
-              <input id="bill-paid-on-time" name="billPaidOnTime" type="checkbox">
-              <span>Bill was paid on time</span>
-            </label>
-            <button class="button button-dark" type="submit">Save transaction <span aria-hidden="true">→</span></button>
-          </form>
-        </section>
-
-        <section class="panel profile-panel">
-          <div class="panel-heading profile-heading">
-            <div>
-              <span class="step">03 / EXPLAINABLE PROFILE</span>
-              <h2>Financial snapshot</h2>
-            </div>
-            <button id="refresh-profile" class="icon-button" type="button" aria-label="Refresh profile" title="Refresh profile">↻</button>
-          </div>
-          <div class="profile-placeholder" id="profile-placeholder">
-            <span class="placeholder-symbol" aria-hidden="true">◌</span>
-            <strong>Your profile will appear here</strong>
-            <span>Create or open a borrower, then add activity.</span>
-          </div>
-          <div id="profile-content" class="hidden" aria-live="polite">
-            <div id="profile-summary" class="profile-summary"></div>
-            <div class="factor-grid">
-              <article class="factor-card">
-                <span class="factor-label">INCOME CONSISTENCY</span>
-                <strong id="income-value">—</strong>
-                <span id="income-detail" class="factor-detail"></span>
-              </article>
-              <article class="factor-card">
-                <span class="factor-label">BILL PAYMENTS</span>
-                <strong id="bill-value">—</strong>
-                <span id="bill-detail" class="factor-detail"></span>
-              </article>
-              <article class="factor-card factor-cashflow">
-                <span class="factor-label">NET CASH FLOW · 6 MONTHS</span>
-                <strong id="cashflow-value">—</strong>
-                <span id="cashflow-detail" class="factor-detail"></span>
-              </article>
-            </div>
-            <div class="consent-row">
-              <div>
-                <strong>Lender sharing consent</strong>
-                <span id="consent-detail">Not granted</span>
-              </div>
-              <button id="consent-button" class="button button-light" type="button">Grant consent</button>
-            </div>
-          </div>
-          <p class="profile-footnote">Factors describe recorded activity only. They are illustrative, not validated lending criteria.</p>
-        </section>
-
-        <section class="panel transaction-panel">
-          <div class="panel-heading"><div><span class="step">04 / TRANSACTION CRUD</span><h2>Recorded activity</h2></div><button id="refresh-transactions" class="icon-button" type="button" aria-label="Refresh transactions">↻</button></div>
-          <p class="panel-copy">Review, correct, or remove a record. Editing replaces the selected transaction's fields with the form values.</p>
-          <div id="transaction-list" class="transaction-list"><span class="factor-detail">Open a borrower to list activity.</span></div>
-        </section>
-      </section>
-
-      <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
-      <footer><span>VERIT · API DEVELOPMENT DEMO</span><span>Everyday activity. A record that counts.</span></footer>
-    </main>
-  </body>
+      <h3>Cash-flow stability</h3><p id="stability-detail"></p>
+      <div class="monthly-table"><table><caption>Net cash flow by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Records</th><th scope="col">Net cash flow</th></tr></thead><tbody id="monthly-activity"></tbody></table></div>
+      <p class="profile-footnote">Use the factors and data coverage as evidence alongside your lending policy.</p>
+    </section>
+    <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+    <footer><span>Verit · ITLAD701 assessment build</span><span>Use fictional financial data</span></footer>
+  </main>
+</body>
 </html>

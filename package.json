@@ -2,7 +2,7 @@
   "name": "verit-credit-profile-api",
   "version": "1.0.0",
   "private": true,
-  "description": "A teaching API for explainable cash-flow profiles",
+  "description": "Explainable cash-flow profiles for lending without collateral",
   "main": "src/server.js",
   "scripts": {
     "start": "node scripts/migrate.js && node src/server.js",
@@ -14,6 +14,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "csv-parse": "^7.0.3",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "pg": "^8.13.1",

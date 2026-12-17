@@ -1,135 +1,113 @@
-# Verit — Explainable Credit Profile API
+# Verit · Explainable Credit Profile API
 
-**API Development (ITLAD701) practical project · Rwanda Polytechnic — Kigali College**
+**Rwanda Polytechnic – Kigali College · ITLAD701 API Development practical project**
 
-Verit addresses a practical gap for community lenders: limited, scattered financial history can make it difficult to understand a borrower's cash-flow pattern. The API stores borrower profiles and categorized income, bills, and expenses, then returns explainable six-month descriptive factors. It deliberately does not calculate a credit score or make a lending decision.
+## Problem and users
 
-## Problem, users, and objectives
+People and small businesses in Rwanda and across East Africa can have steady cash flow and still struggle to qualify for loans when they lack collateral, formal employment records, or a long credit history. Their income and payments may be spread across bank accounts, mobile money, and regular-payment records.
 
-- **Problem:** informal and small community lenders often lack a consistent, consent-based way to review a borrower's recorded cash-flow history.
-- **Borrowers:** maintain a profile and financial activity, and grant or withdraw sharing consent.
-- **Lenders:** review a profile only after the borrower has consented.
-- **Demo operator/admin:** configures the database and JWT secret; admin account self-registration is disabled.
-- **Objectives:** persist structured data; validate requests; provide CRUD for transactions; protect API access; document routes; and explain results in plain language.
+Verit brings those records into a six-month profile a lender can use when considering a loan without collateral. An individual or business borrower can manage financial records, see how each factor is calculated, and choose which sources a named lender can use. Lenders receive the resulting summary and its data coverage. They apply their own lending policy and make the decision. The demo operator configures PostgreSQL, the signing secret, and the deployment.
 
-## Technology and structure
+Functional requirements are account registration and login, profile and transaction CRUD, statement import, explainable profile calculations, lender-specific consent and withdrawal, documented APIs, and a health check that confirms database connectivity.
 
-- Node.js 18+, Express 4, PostgreSQL 13+, `pg`, OpenAPI 3.0.3 / Swagger UI.
-- `src/app.js` routes and validation; `src/profile.js` profile calculations; `src/server.js` configuration and startup.
-- `migrations/` versioned SQL; `scripts/migrate.js` applies pending migrations once; `test/` automated API and calculation tests; `public/` demo workspace.
-- PostgreSQL constraints enforce valid transaction types, positive amounts, borrower relationships, and bill-only payment flags. Queries use positional parameters to prevent SQL injection.
+## Architecture and ERD
 
-## Data model
+The browser workspace calls an Express REST API. The API validates input, queries PostgreSQL through parameterized SQL, and calculates factors in `src/profile.js`. The numbered migrations are applied once in order. Swagger UI uses the same OpenAPI specification served by the application.
 
 ```mermaid
 erDiagram
-  BORROWERS ||--o{ TRANSACTIONS : records
-  APP_USERS {
-    uuid id PK
-    text full_name
-    text email UK
-    text password_hash
-    text password_salt
-    text role
-    timestamptz created_at
-  }
-  BORROWERS {
-    int id PK "sequential"
-    text full_name
-    text email
-    boolean sharing_consent
-    timestamptz consent_updated_at
-    timestamptz created_at
-  }
-  TRANSACTIONS {
-    uuid id PK
-    int borrower_id FK
-    text type
-    numeric amount
-    text category
-    date occurred_on
-    boolean bill_paid_on_time
-    timestamptz created_at
-  }
+    APP_USERS o|--o{ BORROWERS : owns
+    APP_USERS ||--o{ PROFILE_SHARES : receives
+    BORROWERS ||--o{ PROFILE_SHARES : grants
+    BORROWERS ||--o{ TRANSACTIONS : records
+    APP_USERS {
+        uuid id PK
+        text email UK
+        text role
+        text password_hash
+        text password_salt
+    }
+    BORROWERS {
+        int id PK
+        uuid owner_id FK
+        text full_name
+        text profile_type
+    }
+    TRANSACTIONS {
+        uuid id PK
+        int borrower_id FK
+        text source
+        text source_reference
+        text type
+        numeric amount
+        date occurred_on
+        boolean bill_paid_on_time
+    }
+    PROFILE_SHARES {
+        int borrower_id PK, FK
+        uuid lender_id PK, FK
+        text_array sources
+        timestamptz updated_at
+    }
 ```
 
-`app_users` stores classroom account credentials and roles. `borrowers` is the profile entity, and `transactions` references a borrower. Borrower IDs are sequential integers; existing UUIDs are preserved in `legacy_uuid` during the upgrade. Transaction and app-user IDs remain UUIDs. Account-to-borrower ownership linking and user-token enforcement are intentionally not implemented in this teaching edition.
+PostgreSQL checks valid roles, positive amounts, permitted sources, required bill-payment flags, and referential integrity. A unique key on profile, source, and reference makes statement retries safe. Deleting a profile also removes its transactions and shares. Legacy profile IDs and records are preserved. Profiles created before account ownership was enforced require an operator to verify and assign the owner. Previous global sharing flags grant no access through the current API.
 
-## Setup
+## Setup and deployment
 
-Requirements: Node.js 18 or newer and PostgreSQL 13 or newer.
+Requires Node.js 18+ and PostgreSQL 13+. Install dependencies with `npm ci`, copy `.env.example` to `.env`, set `DATABASE_URL` and a random `JWT_SECRET` of at least 32 characters, then run `npm start`. A blank PostgreSQL database is sufficient. Startup applies the schema migrations. Never commit `.env`.
 
-```powershell
-npm install
-Copy-Item .env.example .env
+The existing Railway service uses `railway.json` to migrate before deployment and waits for `GET /health` to confirm its PostgreSQL connection. Configure the database URL and signing secret as Railway service variables.
+
+- Workspace and API base URL [Verit on Railway](https://verit-credit-profile-api-production.up.railway.app/)
+- Interactive documentation [Swagger UI](https://verit-credit-profile-api-production.up.railway.app/api-docs/)
+- Live database check [Health](https://verit-credit-profile-api-production.up.railway.app/health)
+
+## API reference
+
+Open the workspace at `http://localhost:3000`, Swagger at `/api-docs/`, or the specification at `/openapi.json`. Register a borrower or assessment lender and log in to receive a one-hour bearer token. Send it in `Authorization: Bearer <token>` on protected endpoints. In the table, `:id` is the sequential profile ID.
+
+| Method | Path | Access and response |
+| --- | --- | --- |
+| GET | `/health` | Public · PostgreSQL connectivity · 200 |
+| POST | `/api/auth/register` | Public · create account · 201 |
+| POST | `/api/auth/login` | Public · get signed access token · 200 |
+| GET / POST | `/api/borrowers` | Borrower · list owned profiles / create profile · 200 / 201 |
+| GET / PUT / DELETE | `/api/borrowers/:id` | Owner · read / replace details / delete profile · 200 / 200 / 204 |
+| GET / POST | `/api/borrowers/:id/transactions` | Owner · list / create transactions · 200 / 201 |
+| PATCH / DELETE | `/api/borrowers/:id/transactions/:transactionId` | Owner · correct / delete transaction · 200 / 204 |
+| POST | `/api/borrowers/:id/imports` | Owner · import statement · 201, or 200 when every reference already exists |
+| GET | `/api/borrowers/:id/profile` | Owner · summary of all sources · 200 |
+| GET | `/api/borrowers/:id/shares` | Owner · list active lender grants · 200 |
+| PATCH | `/api/borrowers/:id/consent` | Owner · grant, replace, or withdraw a named lender’s access · 200 |
+| GET | `/api/lender/borrowers/:id/profile` | Lender · read summary for approved sources · 200 or 403 |
+
+Invalid input returns 400, missing or invalid authentication returns 401, the wrong role or missing lender consent returns 403, unavailable owner resources return 404, duplicate account email returns 409, and oversized bodies return 413.
+
+### Importing financial records
+
+Choose `bank`, `mobile_money`, or `regular_payments`. The browser accepts a normalized CSV file. API clients can submit the same CSV in `{"source":"bank","csv":"..."}` or submit a JSON `transactions` array. Each batch allows up to 500 records. Use stable references prefixed by an account or wallet identifier when needed to distinguish records from different statements of the same source. Keep transfer rows between your own accounts and duplicate copies of the same activity out of the input. The platform uses Rwandan francs (RWF).
+
+```csv
+reference,type,amount,category,occurredOn,billPaidOnTime
+acct1:001,income,450000,Sales,2026-12-01,
+acct1:002,bill,35000,Utilities,2026-12-03,true
 ```
 
-Set `DATABASE_URL` to a database and a private random `JWT_SECRET` (at least 32 characters) in `.env`. Create the database, then apply SQL migrations and start the app:
+For bill records, set `billPaidOnTime` only when you know whether the payment was on time. If punctuality is unknown, record the outflow as an expense so it contributes to cash flow without changing the bill-payment factor. For current dates, download the sample from the borrower screen. Invalid rows reject the batch before any records are written. A successful import returns counts such as `{"imported":2,"skipped":0}`.
 
-```powershell
-npm run db:migrate
-npm start
-```
+### Sharing and interpreting a profile
 
-Open <http://localhost:3000> for the demo workspace, <http://localhost:3000/api-docs> for Swagger, or <http://localhost:3000/openapi.json> for the specification. `GET /health` checks PostgreSQL connectivity.
+Send `{"lenderEmail":"lender@example.test","sharingConsent":true,"sources":["bank"]}` to the profile’s consent route. The named lender can request a summary calculated from bank records only. Changing the source list replaces the previous grant. Sending the email and `"sharingConsent":false` withdraws access. Grants apply to the current profile, including later records from approved sources. The lender response includes the profile name, type, summary, and source coverage. Contact details and raw activity remain in the borrower's workspace.
 
-## API summary
+The profile covers the current UTC month through today and the five preceding months. It shows months with income, the proportion of recorded bills paid on time, net income after recorded outgoings, and how often the monthly balance was positive or negative. Months without data are shown explicitly and excluded from the stability comparison. Displayed totals depend on the completeness and accuracy of the submitted records.
 
-Registration and login are public endpoints. Login issues an HS256 bearer token valid for one hour. Use `Authorization: Bearer <token>` on protected routes. `JWT_SECRET` must be a private random value of at least 32 characters. `API_KEY` is accepted only as a temporary signing-secret fallback for existing Railway deployments; set `JWT_SECRET` there to use a separate secret.
+## Security and assessment scope
 
-| Method | Path | Purpose | Success |
-| --- | --- | --- | --- |
-| GET | `/health` | API/database health | 200 |
-| POST | `/api/auth/register` | Register borrower/lender account; salted scrypt hash | 201 |
-| POST | `/api/auth/login` | Verify credentials and issue a one-hour bearer token | 200 |
-| POST | `/api/borrowers` | Create borrower | 201 |
-| GET | `/api/borrowers/{borrowerId}` | Read borrower | 200 |
-| PATCH | `/api/borrowers/{borrowerId}/consent` | Grant/withdraw lender sharing | 200 |
-| POST | `/api/borrowers/{borrowerId}/transactions` | Create income, bill, or expense | 201 |
-| GET | `/api/borrowers/{borrowerId}/transactions` | List activity | 200 |
-| PATCH | `/api/borrowers/{borrowerId}/transactions/{transactionId}` | Update transaction fields | 200 |
-| DELETE | `/api/borrowers/{borrowerId}/transactions/{transactionId}` | Delete transaction | 204 |
-| GET | `/api/borrowers/{borrowerId}/profile` | Get six-month descriptive profile | 200 |
-| GET | `/api/lender/borrowers/{borrowerId}/profile` | Lender profile; requires consent | 200 / 403 |
+Passwords are salted and hashed with scrypt. The API enforces signed bearer tokens, role checks, borrower ownership, and a source-scoped consent check in the same database read as lender data retrieval. It avoids caching API responses, keeps secrets in environment variables, validates input before writing, and uses parameterized SQL.
 
-Validation errors return 400, missing resources 404, missing/invalid/expired bearer token 401, and database/server errors 500 with a generic message. Duplicate account email returns 409.
+Use synthetic data for the assessment. Files are borrower-supplied and may be corrected by the borrower. The build supports standardized statement imports in RWF. Direct provider integrations, independent transaction verification, institutional lender onboarding, audit and retention controls, underwriting validation, and jurisdiction-specific regulatory review remain prerequisites for actual lending use with customer data. No default reduction or regulatory compliance has been established.
 
-### Sample requests
+## Verification and presentation
 
-```http
-POST /api/borrowers
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{"fullName":"Amina Example","email":"amina@example.test"}
-```
-
-```http
-POST /api/borrowers/{borrowerId}/transactions
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{"type":"bill","amount":35000,"category":"utilities","occurredOn":"2026-12-03","billPaidOnTime":true}
-```
-
-Bills require `billPaidOnTime`; other transaction types must omit it. Amounts must be positive, dates real `YYYY-MM-DD` dates, borrower IDs are positive integers starting at 1, and transaction IDs remain UUIDs. See Swagger for full request/response schemas and examples.
-
-## Security and limitations
-
-- Environment variables hold secrets and database connection details; `.env` is ignored by Git.
-- Signed bearer tokens protect `/api` routes; SQL is parameterized; input is validated; errors do not reveal database details.
-- Account passwords use Node's built-in scrypt with a unique random salt and timing-safe comparison. Admin self-registration is blocked.
-- Lender profile access checks borrower consent before retrieving activity.
-- **Demonstration limitation:** access tokens are signed and expire after one hour, but roles are not yet used for per-user route authorization and accounts are not linked to borrower records. A production deployment also needs refresh/revocation, rate limiting, audit and retention policy, and a privacy/security review.
-- Use synthetic records only. Profile thresholds are illustrative and are not validated lending criteria.
-
-## Verification
-
-Run `npm test`. The tests cover auth and salted password storage, admin self-registration rejection, token signature and expiry validation, consent gating, transaction CRUD routing, input validation, OpenAPI availability, and descriptive profile calculations. Database migration and live PostgreSQL checks require working credentials in `.env`.
-
-## Deployment
-
-Production API: `https://verit-credit-profile-api-production.up.railway.app`  
-Swagger UI: `https://verit-credit-profile-api-production.up.railway.app/api-docs/`
-
-Railway applies pending migrations before starting the service. `npm start` also checks for pending migrations, so the API will not start before its schema is ready. Migration `003_sequential_borrower_ids.sql` converts existing borrower and transaction references without deleting records, keeps each old borrower UUID in `legacy_uuid`, and assigns new borrower IDs from the next sequence value. Set `DATABASE_URL` and a private random `JWT_SECRET` as Railway variables; never commit them.
+Run `npm test` for the local suite. Set `VERIT_TEST_DATABASE_URL` to a dedicated migrated test database and rerun for the PostgreSQL integration test. It checks ownership, role enforcement, CSV validation, duplicate and concurrent import retries, transaction CRUD, lender source filtering, and consent withdrawal. See [the presentation and demo guide](PRESENTATION_GUIDE.md) and [the assessment checklist](ASSESSMENT_REQUIREMENTS_CHECKLIST.md).

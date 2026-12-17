@@ -13,6 +13,7 @@ async function migrate() {
   const client = await pool.connect();
 
   try {
+    await client.query("SELECT pg_advisory_lock(hashtext('verit_schema_migrations'))");
     await client.query('BEGIN');
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       filename TEXT PRIMARY KEY,
@@ -41,7 +42,7 @@ async function migrate() {
   } catch (error) {
     throw error;
   } finally {
-    client.release();
+    client.release(true);
     await pool.end();
   }
 }

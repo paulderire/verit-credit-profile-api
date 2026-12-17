@@ -2,88 +2,248 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Verit Credit Profile API",
-    "version": "1.0.0",
-    "description": "Teaching API for borrower records, financial activity, consent, and explainable cash-flow profile factors. Profiles are descriptive only; this API does not calculate a credit score or make loan decisions."
+    "version": "2.0.0",
+    "description": "Explainable cash-flow profiles for lending without collateral. Borrowers manage their own records and share source-scoped summaries with selected lenders."
   },
   "servers": [
     {
-      "url": "http://localhost:3000",
-      "description": "Local development server"
+      "url": "/",
+      "description": "Current Verit server"
     }
   ],
   "tags": [
-    { "name": "Health" },
-    { "name": "Borrowers" },
-    { "name": "Transactions" },
-    { "name": "Profiles" }
+    {
+      "name": "Authentication"
+    },
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Borrowers"
+    },
+    {
+      "name": "Transactions"
+    },
+    {
+      "name": "Profiles"
+    }
   ],
   "paths": {
-    "/api/auth/register": {
-      "post": {
-        "tags": ["Authentication"],
-        "summary": "Register a borrower or lender account",
-        "description": "Passwords are stored as per-user salted scrypt hashes; admin registration is disabled.",
-        "security": [],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterAccount" }, "example": { "fullName": "Amina Example", "email": "amina@example.test", "password": "sample-passphrase-123", "role": "borrower" } } } },
-        "responses": { "201": { "description": "Account created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "description": "Admin accounts cannot self-register" }, "409": { "description": "Email is already registered" } }
-      }
-    },
     "/api/auth/login": {
       "post": {
-        "tags": ["Authentication"], "summary": "Log in and receive an access token", "security": [],
-        "description": "Verifies the salted scrypt password hash and issues a signed HS256 bearer token valid for one hour.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Login" }, "example": { "email": "amina@example.test", "password": "sample-passphrase-123" } } } },
-        "responses": { "200": { "description": "Bearer access token issued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
-      }
-    },
-    "/health": {
-      "get": {
-        "tags": ["Health"],
-        "summary": "Check API and database connectivity",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Log in and receive an access token",
         "security": [],
-        "responses": {
-          "200": {
-            "description": "Database connection is available",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/HealthStatus" }
-              }
-            }
-          },
-          "500": { "$ref": "#/components/responses/ServerError" }
-        }
-      }
-    },
-    "/api/borrowers": {
-      "post": {
-        "tags": ["Borrowers"],
-        "summary": "Create a borrower",
-        "security": [{ "BearerAuth": [] }],
+        "description": "Verifies the salted scrypt password hash and issues a signed HS256 bearer token valid for one hour.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreateBorrower" },
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              },
+              "example": {
+                "email": "amina@example.test",
+                "password": "sample-passphrase-123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bearer access token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Register a borrower or lender account",
+        "description": "Passwords are stored as per-user salted scrypt hashes; admin registration is disabled.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterAccount"
+              },
               "example": {
                 "fullName": "Amina Example",
-                "email": "amina@example.test"
+                "email": "amina@example.test",
+                "password": "sample-passphrase-123",
+                "role": "borrower"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Borrower created",
+            "description": "Account created",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Borrower" }
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Admin accounts cannot self-register"
+          },
+          "409": {
+            "description": "Email is already registered"
+          }
         }
+      }
+    },
+    "/api/borrowers": {
+      "post": {
+        "tags": [
+          "Borrowers"
+        ],
+        "summary": "Create a borrower",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBorrower"
+              },
+              "example": {
+                "fullName": "Kigali Sample Shop",
+                "profileType": "business"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Profile created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Borrower"
+                },
+                "example": {
+                  "id": 1,
+                  "fullName": "Kigali Sample Shop",
+                  "profileType": "business",
+                  "email": null,
+                  "createdAt": "2026-12-01T00:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      },
+      "get": {
+        "tags": [
+          "Borrowers"
+        ],
+        "summary": "List profiles owned by the signed-in borrower",
+        "responses": {
+          "200": {
+            "description": "Owned profiles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "count"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Borrower"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 1,
+                      "fullName": "Kigali Sample Shop",
+                      "profileType": "business",
+                      "email": null,
+                      "createdAt": "2026-12-01T00:00:00Z"
+                    }
+                  ],
+                  "count": 1
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
       }
     },
     "/api/borrowers/{borrowerId}": {
@@ -93,96 +253,566 @@
           "in": "path",
           "required": true,
           "description": "Sequential borrower ID",
-          "schema": { "type": "integer", "minimum": 1 }
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       ],
       "get": {
-        "tags": ["Borrowers"],
+        "tags": [
+          "Borrowers"
+        ],
         "summary": "Get a borrower",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Borrower details",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Borrower" }
+                "schema": {
+                  "$ref": "#/components/schemas/Borrower"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/ServerError" }
-        }
-      }
-    },
-    "/api/borrowers/{borrowerId}/consent": {
-      "patch": {
-        "tags": ["Borrowers"],
-        "summary": "Grant or withdraw lender-sharing consent",
-        "description": "Consent controls whether a lender can retrieve this borrower's profile.",
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          {
-            "name": "borrowerId",
-            "in": "path",
-            "required": true,
-            "description": "Sequential borrower ID",
-            "schema": { "type": "integer", "minimum": 1 }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      },
+      "put": {
+        "tags": [
+          "Borrowers"
         ],
+        "summary": "Replace profile details",
+        "responses": {
+          "200": {
+            "description": "Updated profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Borrower"
+                },
+                "example": {
+                  "id": 1,
+                  "fullName": "Kigali Sample Shop",
+                  "profileType": "business",
+                  "email": null,
+                  "createdAt": "2026-12-01T00:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ConsentUpdate" },
-              "examples": {
-                "grant": { "value": { "sharingConsent": true } },
-                "withdraw": { "value": { "sharingConsent": false } }
+              "schema": {
+                "$ref": "#/components/schemas/CreateBorrower"
+              },
+              "example": {
+                "fullName": "Kigali Sample Shop",
+                "profileType": "business"
               }
             }
           }
         },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      },
+      "delete": {
+        "tags": [
+          "Borrowers"
+        ],
+        "summary": "Delete a profile, its transactions, and lender grants",
         "responses": {
-          "200": {
-            "description": "Consent updated",
+          "204": {
+            "description": "Profile deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ConsentStatus" }
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      }
+    },
+    "/api/borrowers/{borrowerId}/consent": {
+      "parameters": [
+        {
+          "name": "borrowerId",
+          "in": "path",
+          "required": true,
+          "description": "Sequential borrower ID",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Borrowers"
+        ],
+        "summary": "Grant, replace, or withdraw consent for a named lender",
+        "responses": {
+          "200": {
+            "description": "Consent saved or withdrawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentStatus"
+                },
+                "example": {
+                  "lenderEmail": "lender@example.test",
+                  "sources": [
+                    "bank",
+                    "regular_payments"
+                  ],
+                  "updatedAt": "2026-12-01T09:00:00Z",
+                  "sharingConsent": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Set sharingConsent to true and provide a nonempty sources list to share a live summary from those sources. Set sharingConsent to false and provide the same lender email to withdraw access. Requires a borrower access token. Profile routes are restricted to the owner.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentUpdate"
+              },
+              "example": {
+                "lenderEmail": "lender@example.test",
+                "sharingConsent": true,
+                "sources": [
+                  "bank",
+                  "regular_payments"
+                ]
+              }
+            }
+          }
         }
       }
     },
-    "/api/borrowers/{borrowerId}/transactions": {
-      "get": {
-        "tags": ["Transactions"], "summary": "List a borrower's transactions", "security": [{ "BearerAuth": [] }],
-        "parameters": [{ "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
-        "responses": { "200": { "description": "Transaction list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransactionList" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/NotFound" } }
-      },
+    "/api/borrowers/{borrowerId}/imports": {
+      "parameters": [
+        {
+          "name": "borrowerId",
+          "in": "path",
+          "required": true,
+          "description": "Sequential borrower ID",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
       "post": {
-        "tags": ["Transactions"],
-        "summary": "Add a financial transaction",
-        "description": "Bills require billPaidOnTime. Income and expense requests must omit that property.",
-        "security": [{ "BearerAuth": [] }],
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Import a bank, mobile money, or regular-payment statement",
+        "responses": {
+          "201": {
+            "description": "One or more transactions imported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "imported",
+                    "skipped"
+                  ],
+                  "properties": {
+                    "imported": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "imported": 1,
+                  "skipped": 0
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "All source references already recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "imported",
+                    "skipped"
+                  ],
+                  "properties": {
+                    "imported": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "imported": 0,
+                  "skipped": 1
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 256 KB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Batch of up to 500 normalized RWF records. CSV columns: reference,type,amount,category,occurredOn,billPaidOnTime. References must be stable across retries. Duplicate references for a profile and source are skipped. An invalid row rejects the batch. Requires a borrower access token. Profile routes are restricted to the owner.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementImport"
+              },
+              "example": {
+                "source": "bank",
+                "csv": "reference,type,amount,category,occurredOn,billPaidOnTime\nacct1:001,income,450000,Sales,2026-12-01,\n"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/borrowers/{borrowerId}/profile": {
+      "get": {
+        "tags": [
+          "Profiles"
+        ],
+        "summary": "Get a borrower's explainable profile",
+        "description": "Returns descriptive income consistency, bill payment regularity, and cash-flow factors for the six-month window. This is not a credit score or a lending recommendation. Requires a borrower access token. Profile routes are restricted to the owner.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "borrowerId",
             "in": "path",
             "required": true,
             "description": "Sequential borrower ID",
-            "schema": { "type": "integer", "minimum": 1 }
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Explainable profile factors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/api/borrowers/{borrowerId}/shares": {
+      "parameters": [
+        {
+          "name": "borrowerId",
+          "in": "path",
+          "required": true,
+          "description": "Sequential borrower ID",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Borrowers"
+        ],
+        "summary": "List active lender grants",
+        "responses": {
+          "200": {
+            "description": "Active shares",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Share"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "items": [
+                    {
+                      "lenderEmail": "lender@example.test",
+                      "sources": [
+                        "bank",
+                        "regular_payments"
+                      ],
+                      "updatedAt": "2026-12-01T09:00:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      }
+    },
+    "/api/borrowers/{borrowerId}/transactions": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "List a borrower's transactions",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "borrowerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      },
+      "post": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Add a financial transaction",
+        "description": "Bills require billPaidOnTime. Income and expense requests must omit that property. Requires a borrower access token. Profile routes are restricted to the owner.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "borrowerId",
+            "in": "path",
+            "required": true,
+            "description": "Sequential borrower ID",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreateTransaction" },
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransaction"
+              },
               "examples": {
                 "income": {
                   "value": {
@@ -210,75 +840,170 @@
             "description": "Transaction recorded",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Transaction" }
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/borrowers/{borrowerId}/transactions/{transactionId}": {
       "parameters": [
-        { "name": "borrowerId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-        { "name": "transactionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        {
+          "name": "borrowerId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "transactionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       ],
       "patch": {
-        "tags": ["Transactions"], "summary": "Replace editable transaction fields", "security": [{ "BearerAuth": [] }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateTransaction" } } } },
-        "responses": { "200": { "description": "Updated transaction", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "$ref": "#/components/responses/NotFound" } }
-      },
-      "delete": {
-        "tags": ["Transactions"], "summary": "Delete a transaction", "security": [{ "BearerAuth": [] }],
-        "responses": { "204": { "description": "Transaction deleted" }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "$ref": "#/components/responses/NotFound" } }
-      }
-    },
-    "/api/borrowers/{borrowerId}/profile": {
-      "get": {
-        "tags": ["Profiles"],
-        "summary": "Get a borrower's explainable profile",
-        "description": "Returns descriptive income consistency, bill payment regularity, and cash-flow factors for the six-month window. This is not a credit score or a lending recommendation.",
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Replace editable transaction fields",
+        "security": [
           {
-            "name": "borrowerId",
-            "in": "path",
-            "required": true,
-            "description": "Sequential borrower ID",
-            "schema": { "type": "integer", "minimum": 1 }
+            "BearerAuth": []
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransaction"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Explainable profile factors",
+            "description": "Updated transaction",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Profile" }
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/ServerError" }
-        }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
+      },
+      "delete": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Delete a transaction",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Transaction deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Borrower role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires a borrower access token. Profile routes are restricted to the owner."
       }
     },
     "/api/lender/borrowers/{borrowerId}/profile": {
       "get": {
-        "tags": ["Profiles"],
+        "tags": [
+          "Profiles"
+        ],
         "summary": "Get a consented profile as a lender",
-        "description": "Returns the profile only when the borrower has granted lender-sharing consent.",
-        "security": [{ "BearerAuth": [] }],
+        "description": "Requires a lender-role access token and an active grant to that specific account. Returns factors based on approved sources only. The response omits raw transactions and contact details.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "borrowerId",
             "in": "path",
             "required": true,
             "description": "Sequential borrower ID",
-            "schema": { "type": "integer", "minimum": 1 }
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -286,22 +1011,55 @@
             "description": "Explainable profile factors",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Profile" }
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "403": {
-            "description": "Borrower has not consented to lender sharing",
+            "description": "Lender role or active grant required",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" },
-                "example": { "error": "Borrower has not consented to lender sharing." }
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "This lender does not have consent to view the profile."
+                }
               }
             }
           },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Check API and database connectivity",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Database connection is available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     }
@@ -317,145 +1075,579 @@
     },
     "schemas": {
       "RegisterAccount": {
-        "type": "object", "required": ["fullName", "email", "password"], "properties": {
-          "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
-          "email": { "type": "string", "format": "email" },
-          "password": { "type": "string", "minLength": 10, "maxLength": 200 },
-          "role": { "type": "string", "enum": ["borrower", "lender"], "default": "borrower" }
+        "type": "object",
+        "required": [
+          "fullName",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "borrower",
+              "lender"
+            ],
+            "default": "borrower"
+          }
         }
       },
-      "Login": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string" } } },
-      "LoginResponse": { "type": "object", "required": ["token", "tokenType", "expiresIn", "user"], "properties": { "token": { "type": "string" }, "tokenType": { "type": "string", "enum": ["Bearer"] }, "expiresIn": { "type": "integer", "example": 3600 }, "user": { "$ref": "#/components/schemas/Account" } } },
-      "Account": { "type": "object", "required": ["id", "fullName", "email", "role", "createdAt"], "properties": { "id": { "type": "string", "format": "uuid" }, "fullName": { "type": "string" }, "email": { "type": "string", "format": "email" }, "role": { "type": "string", "enum": ["borrower", "lender"] }, "createdAt": { "type": "string", "format": "date-time" } } },
-      "TransactionList": { "type": "object", "required": ["items", "count"], "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Transaction" } }, "count": { "type": "integer" } } },
+      "Login": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "tokenType",
+          "expiresIn",
+          "user"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expiresIn": {
+            "type": "integer",
+            "example": 3600
+          },
+          "user": {
+            "$ref": "#/components/schemas/Account"
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "id",
+          "fullName",
+          "email",
+          "role",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "borrower",
+              "lender"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TransactionList": {
+        "type": "object",
+        "required": [
+          "items",
+          "count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
       "HealthStatus": {
         "type": "object",
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "properties": {
-          "status": { "type": "string", "example": "ok" }
+          "status": {
+            "type": "string",
+            "example": "ok"
+          }
         }
       },
       "CreateBorrower": {
         "type": "object",
-        "required": ["fullName"],
+        "required": [
+          "fullName"
+        ],
         "properties": {
-          "fullName": { "type": "string", "minLength": 1, "example": "Amina Example" },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "example": "Amina Example",
+            "maxLength": 120
+          },
           "email": {
             "type": "string",
             "format": "email",
             "nullable": true,
             "example": "amina@example.test"
+          },
+          "profileType": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "business"
+            ],
+            "default": "individual"
           }
         }
       },
       "Borrower": {
         "type": "object",
-        "required": ["id", "fullName", "email", "sharingConsent", "createdAt"],
+        "required": [
+          "id",
+          "fullName",
+          "email",
+          "createdAt",
+          "profileType"
+        ],
         "properties": {
-          "id": { "type": "integer", "minimum": 1 },
-          "fullName": { "type": "string" },
-          "email": { "type": "string", "nullable": true },
-          "sharingConsent": { "type": "boolean" },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profileType": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "business"
+            ],
+            "default": "individual"
+          }
         }
       },
       "ConsentUpdate": {
         "type": "object",
-        "required": ["sharingConsent"],
+        "required": [
+          "lenderEmail",
+          "sharingConsent"
+        ],
         "properties": {
-          "sharingConsent": { "type": "boolean", "example": true }
+          "lenderEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "sharingConsent": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          }
         }
       },
       "ConsentStatus": {
         "type": "object",
-        "required": ["id", "sharingConsent", "consentUpdatedAt"],
+        "required": [
+          "lenderEmail",
+          "sharingConsent",
+          "sources"
+        ],
         "properties": {
-          "id": { "type": "integer", "minimum": 1 },
-          "sharingConsent": { "type": "boolean" },
-          "consentUpdatedAt": { "type": "string", "format": "date-time" }
+          "lenderEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "sharingConsent": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "CreateTransaction": {
         "oneOf": [
-          { "$ref": "#/components/schemas/IncomeOrExpenseTransactionInput" },
-          { "$ref": "#/components/schemas/BillTransactionInput" }
+          {
+            "$ref": "#/components/schemas/IncomeOrExpenseTransactionInput"
+          },
+          {
+            "$ref": "#/components/schemas/BillTransactionInput"
+          }
         ]
       },
       "IncomeOrExpenseTransactionInput": {
         "type": "object",
-        "required": ["type", "amount", "category", "occurredOn"],
+        "required": [
+          "type",
+          "amount",
+          "category",
+          "occurredOn"
+        ],
         "properties": {
-          "type": { "type": "string", "enum": ["income", "expense"] },
-          "amount": { "type": "number", "minimum": 0, "exclusiveMinimum": true, "example": 450000 },
-          "category": { "type": "string", "minLength": 1, "example": "business" },
-          "occurredOn": { "type": "string", "format": "date", "example": "2026-08-01" }
+          "type": {
+            "type": "string",
+            "enum": [
+              "income",
+              "expense"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 450000,
+            "maximum": 1000000000000.0,
+            "exclusiveMaximum": true
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "example": "business",
+            "maxLength": 80
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-08-01"
+          }
         },
         "additionalProperties": false
       },
       "BillTransactionInput": {
         "type": "object",
-        "required": ["type", "amount", "category", "occurredOn", "billPaidOnTime"],
+        "required": [
+          "type",
+          "amount",
+          "category",
+          "occurredOn",
+          "billPaidOnTime"
+        ],
         "properties": {
-          "type": { "type": "string", "enum": ["bill"] },
-          "amount": { "type": "number", "minimum": 0, "exclusiveMinimum": true, "example": 35000 },
-          "category": { "type": "string", "minLength": 1, "example": "utilities" },
-          "occurredOn": { "type": "string", "format": "date", "example": "2026-08-03" },
-          "billPaidOnTime": { "type": "boolean", "example": true }
+          "type": {
+            "type": "string",
+            "enum": [
+              "bill"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 35000,
+            "maximum": 1000000000000.0,
+            "exclusiveMaximum": true
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "example": "utilities",
+            "maxLength": 80
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-08-03"
+          },
+          "billPaidOnTime": {
+            "type": "boolean",
+            "example": true
+          }
         },
         "additionalProperties": false
       },
       "Transaction": {
         "type": "object",
-        "required": ["id", "borrowerId", "type", "amount", "category", "occurredOn", "billPaidOnTime"],
+        "required": [
+          "id",
+          "borrowerId",
+          "type",
+          "amount",
+          "category",
+          "occurredOn",
+          "billPaidOnTime",
+          "source"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "borrowerId": { "type": "integer", "minimum": 1 },
-          "type": { "type": "string", "enum": ["income", "bill", "expense"] },
-          "amount": { "type": "string", "example": "450000.00" },
-          "category": { "type": "string" },
-          "occurredOn": { "type": "string", "format": "date" },
-          "billPaidOnTime": { "type": "boolean", "nullable": true }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "borrowerId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "income",
+              "bill",
+              "expense"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "example": "450000.00"
+          },
+          "category": {
+            "type": "string"
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "billPaidOnTime": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          }
         }
       },
       "Profile": {
         "type": "object",
-        "required": ["borrowerId", "periodMonths", "factors", "notice"],
+        "required": [
+          "borrowerId",
+          "periodMonths",
+          "factors",
+          "notice",
+          "fullName",
+          "profileType",
+          "currency",
+          "period",
+          "includedSources",
+          "coverage"
+        ],
         "properties": {
-          "borrowerId": { "type": "integer", "minimum": 1 },
-          "periodMonths": { "type": "integer", "example": 6 },
+          "borrowerId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "periodMonths": {
+            "type": "integer",
+            "example": 6
+          },
           "factors": {
             "type": "object",
-            "required": ["incomeConsistency", "billPaymentRegularity", "cashFlow"],
+            "required": [
+              "incomeConsistency",
+              "billPaymentRegularity",
+              "cashFlow",
+              "cashFlowStability"
+            ],
             "properties": {
               "incomeConsistency": {
                 "type": "object",
-                "required": ["status", "monthsWithIncome", "monthsObserved", "explanation"],
+                "required": [
+                  "status",
+                  "monthsWithIncome",
+                  "monthsObserved",
+                  "explanation"
+                ],
                 "properties": {
-                  "status": { "type": "string", "enum": ["insufficient_data", "regular", "some_gaps"] },
-                  "monthsWithIncome": { "type": "integer" },
-                  "monthsObserved": { "type": "integer", "example": 6 },
-                  "explanation": { "type": "string" }
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "insufficient_data",
+                      "regular",
+                      "some_gaps"
+                    ]
+                  },
+                  "monthsWithIncome": {
+                    "type": "integer"
+                  },
+                  "monthsObserved": {
+                    "type": "integer",
+                    "example": 6
+                  },
+                  "explanation": {
+                    "type": "string"
+                  }
                 }
               },
               "billPaymentRegularity": {
                 "type": "object",
-                "required": ["onTimeRate", "onTimeBills", "billsRecorded", "explanation"],
+                "required": [
+                  "onTimeRate",
+                  "onTimeBills",
+                  "billsRecorded",
+                  "explanation"
+                ],
                 "properties": {
-                  "onTimeRate": { "type": "number", "nullable": true, "minimum": 0, "maximum": 1 },
-                  "onTimeBills": { "type": "integer" },
-                  "billsRecorded": { "type": "integer" },
-                  "explanation": { "type": "string" }
+                  "onTimeRate": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "onTimeBills": {
+                    "type": "integer"
+                  },
+                  "billsRecorded": {
+                    "type": "integer"
+                  },
+                  "explanation": {
+                    "type": "string"
+                  }
                 }
               },
               "cashFlow": {
                 "type": "object",
-                "required": ["incomeTotal", "outgoingTotal", "netCashFlow", "direction", "explanation"],
+                "required": [
+                  "incomeTotal",
+                  "outgoingTotal",
+                  "netCashFlow",
+                  "direction",
+                  "explanation"
+                ],
                 "properties": {
-                  "incomeTotal": { "type": "number" },
-                  "outgoingTotal": { "type": "number" },
-                  "netCashFlow": { "type": "number" },
-                  "direction": { "type": "string", "enum": ["insufficient_data", "positive", "negative"] },
-                  "explanation": { "type": "string" }
+                  "incomeTotal": {
+                    "type": "number"
+                  },
+                  "outgoingTotal": {
+                    "type": "number"
+                  },
+                  "netCashFlow": {
+                    "type": "number"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "insufficient_data",
+                      "positive",
+                      "negative",
+                      "balanced"
+                    ]
+                  },
+                  "explanation": {
+                    "type": "string"
+                  }
+                }
+              },
+              "cashFlowStability": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "positiveMonths",
+                  "negativeMonths",
+                  "explanation",
+                  "months"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "insufficient_data",
+                      "mixed",
+                      "non_positive",
+                      "non_negative"
+                    ]
+                  },
+                  "positiveMonths": {
+                    "type": "integer"
+                  },
+                  "negativeMonths": {
+                    "type": "integer"
+                  },
+                  "explanation": {
+                    "type": "string"
+                  },
+                  "months": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "month",
+                        "records",
+                        "partial",
+                        "netCashFlow"
+                      ],
+                      "properties": {
+                        "month": {
+                          "type": "string"
+                        },
+                        "records": {
+                          "type": "integer"
+                        },
+                        "partial": {
+                          "type": "boolean"
+                        },
+                        "netCashFlow": {
+                          "type": "number",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "minItems": 6,
+                    "maxItems": 6
+                  }
                 }
               }
             }
@@ -463,15 +1655,272 @@
           "notice": {
             "type": "string",
             "example": "These descriptive factors are not a credit score or a loan decision."
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "profileType": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "business"
+            ],
+            "default": "individual"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RWF"
+            ]
+          },
+          "period": {
+            "type": "object",
+            "required": [
+              "start",
+              "end"
+            ],
+            "properties": {
+              "start": {
+                "type": "string",
+                "format": "date"
+              },
+              "end": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          },
+          "includedSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "coverage": {
+            "type": "object",
+            "required": [
+              "transactionCount",
+              "monthsWithActivity",
+              "sources"
+            ],
+            "properties": {
+              "transactionCount": {
+                "type": "integer"
+              },
+              "monthsWithActivity": {
+                "type": "integer"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "source",
+                    "count"
+                  ],
+                  "properties": {
+                    "source": {
+                      "$ref": "#/components/schemas/Source"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
       "Error": {
         "type": "object",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
-          "error": { "type": "string" }
+          "error": {
+            "type": "string"
+          }
         }
+      },
+      "Source": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "bank",
+          "mobile_money",
+          "regular_payments"
+        ]
+      },
+      "Share": {
+        "type": "object",
+        "required": [
+          "lenderEmail",
+          "sources",
+          "updatedAt"
+        ],
+        "properties": {
+          "lenderEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StatementImport": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "source",
+              "csv"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "bank",
+                  "mobile_money",
+                  "regular_payments"
+                ]
+              },
+              "csv": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "source",
+              "transactions"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "bank",
+                  "mobile_money",
+                  "regular_payments"
+                ]
+              },
+              "transactions": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "amount",
+                        "category",
+                        "occurredOn",
+                        "reference"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "income",
+                            "expense"
+                          ]
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "example": 450000,
+                          "maximum": 1000000000000.0,
+                          "exclusiveMaximum": true
+                        },
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "example": "business",
+                          "maxLength": 80
+                        },
+                        "occurredOn": {
+                          "type": "string",
+                          "format": "date",
+                          "example": "2026-08-01"
+                        },
+                        "reference": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "amount",
+                        "category",
+                        "occurredOn",
+                        "billPaidOnTime",
+                        "reference"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "bill"
+                          ]
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "example": 35000,
+                          "maximum": 1000000000000.0,
+                          "exclusiveMaximum": true
+                        },
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "example": "utilities",
+                          "maxLength": 80
+                        },
+                        "occurredOn": {
+                          "type": "string",
+                          "format": "date",
+                          "example": "2026-08-03"
+                        },
+                        "billPaidOnTime": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "reference": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 500
+              }
+            }
+          }
+        ]
       }
     },
     "responses": {
@@ -479,7 +1928,9 @@
         "description": "The request body or a parameter is invalid",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" }
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
           }
         }
       },
@@ -487,8 +1938,12 @@
         "description": "Missing, invalid, or expired bearer token",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
-            "example": { "error": "A valid bearer token is required. Use POST /api/auth/login to obtain one." }
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "A valid bearer token is required. Use POST /api/auth/login to obtain one."
+            }
           }
         }
       },
@@ -496,7 +1951,9 @@
         "description": "Borrower or route not found",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" }
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
           }
         }
       },
@@ -504,10 +1961,17 @@
         "description": "Unexpected server or database error",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" }
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
           }
         }
       }
     }
-  }
+  },
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ]
 }

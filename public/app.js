@@ -1,272 +1,292 @@
-const apiKeyInput = document.querySelector('#api-key');
-const borrowerForm = document.querySelector('#borrower-form');
-const lookupForm = document.querySelector('#lookup-form');
-const transactionForm = document.querySelector('#transaction-form');
-const typeInput = document.querySelector('#transaction-type');
-const billPaidWrap = document.querySelector('#paid-on-time-wrap');
-const billPaidInput = document.querySelector('#bill-paid-on-time');
-const borrowerCard = document.querySelector('#borrower-card');
-const profilePlaceholder = document.querySelector('#profile-placeholder');
-const profileContent = document.querySelector('#profile-content');
-const notice = document.querySelector('#notice');
-const consentButton = document.querySelector('#consent-button');
-const refreshButton = document.querySelector('#refresh-profile');
-const accountForm = document.querySelector('#account-form');
-const accountResult = document.querySelector('#account-result');
-const transactionList = document.querySelector('#transaction-list');
-
-let currentBorrower = null;
+const $ = (id) => document.getElementById(id);
+const visible = (id, show) => $(id).classList.toggle('hidden', !show);
+const money = new Intl.NumberFormat('en-RW', { style: 'currency', currency: 'RWF', maximumFractionDigits: 2 });
+const sourceNames = {
+  manual: 'Manual entries',
+  bank: 'Bank account',
+  mobile_money: 'Mobile money',
+  regular_payments: 'Regular payments',
+};
+let session = null;
+let activeId = '';
+let selection = 0;
 let noticeTimer;
 
-apiKeyInput.value = sessionStorage.getItem('veritApiKey') || '';
-document.querySelector('#occurred-on').value = new Date().toISOString().slice(0, 10);
-
-apiKeyInput.addEventListener('input', () => {
-  sessionStorage.setItem('veritApiKey', apiKeyInput.value);
-});
-
-function showNotice(message, isError = false) {
-  window.clearTimeout(noticeTimer);
-  notice.textContent = message;
-  notice.classList.toggle('error', isError);
-  notice.classList.remove('hidden');
-  noticeTimer = window.setTimeout(() => notice.classList.add('hidden'), 4200);
+function notify(message, error = false) {
+  clearTimeout(noticeTimer);
+  $('notice').textContent = message;
+  $('notice').classList.toggle('error', error);
+  visible('notice', true);
+  noticeTimer = setTimeout(() => visible('notice', false), 6500);
 }
 
-async function request(path, options = {}) {
-  const headers = {
-    'x-api-key': apiKeyInput.value.trim(),
-    ...(options.body ? { 'content-type': 'application/json' } : {}),
-    ...options.headers,
-  };
-  const response = await fetch(path, { ...options, headers });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
-  return result;
-}
-
-function setBorrower(borrower) {
-  currentBorrower = borrower;
-  borrowerCard.replaceChildren();
-
-  const name = document.createElement('strong');
-  name.textContent = borrower.fullName;
-  const id = document.createElement('span');
-  id.textContent = borrower.id;
-  borrowerCard.append(name, id);
-  borrowerCard.classList.remove('hidden');
-  document.querySelector('#borrower-id').value = borrower.id;
-  loadProfile();
-  loadTransactions();
-}
-
-async function loadTransactions() {
-  if (!currentBorrower) return;
-  try {
-    const result = await request(`/api/borrowers/${encodeURIComponent(currentBorrower.id)}/transactions`);
-    renderTransactions(result.items);
-  } catch (error) { showNotice(error.message, true); }
-}
-
-function renderTransactions(items) {
-  transactionList.replaceChildren();
-  if (!items.length) {
-    const empty = document.createElement('span'); empty.className = 'factor-detail'; empty.textContent = 'No activity recorded yet.'; transactionList.append(empty); return;
+async function request(path, method = 'GET', body) {
+  const signedIn = session;
+  const headers = body === undefined ? {} : { 'Content-Type': 'application/json' };
+  if (signedIn) headers.Authorization = `Bearer ${signedIn.token}`;
+  const response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = response.status === 204 ? null : await response.json();
+  if (response.status === 401 && signedIn && signedIn === session) {
+    setSession(null);
+    throw new Error('Your session expired. Sign in again.');
   }
-  for (const item of items) {
-    const row = document.createElement('article'); row.className = 'transaction-item';
-    const title = document.createElement('strong'); title.textContent = `${item.type} · ${item.category}`;
-    const detail = document.createElement('span'); detail.textContent = `${item.occurredOn} · ${new Intl.NumberFormat('en-RW', { style: 'currency', currency: 'RWF', maximumFractionDigits: 0 }).format(Number(item.amount))}`;
-    const actions = document.createElement('div'); actions.className = 'transaction-actions';
-    const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit in form';
-    edit.addEventListener('click', () => {
-      transactionForm.elements.type.value = item.type;
-      transactionForm.elements.amount.value = Number(item.amount);
-      transactionForm.elements.category.value = item.category;
-      transactionForm.elements.occurredOn.value = item.occurredOn;
-      typeInput.dispatchEvent(new Event('change'));
-      billPaidInput.checked = item.billPaidOnTime === true;
-      transactionForm.dataset.editingId = item.id;
-      transactionForm.querySelector('button[type="submit"]').innerHTML = 'Update transaction <span aria-hidden="true">→</span>';
-      transactionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      showNotice('Transaction loaded into the form. Save to apply your edits.');
-    });
-    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Delete';
-    remove.addEventListener('click', async () => {
-      try {
-        await request(`/api/borrowers/${encodeURIComponent(currentBorrower.id)}/transactions/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
-        await Promise.all([loadTransactions(), loadProfile()]); showNotice('Transaction deleted.');
-      } catch (error) { showNotice(error.message, true); }
-    });
-    actions.append(edit, remove); row.append(title, detail, actions); transactionList.append(row);
-  }
+  if (!response.ok) throw new Error(data?.error || `Request failed (${response.status}).`);
+  return data;
 }
 
-document.querySelector('#register-account').addEventListener('click', async () => {
-  const fields = new FormData(accountForm);
-  try {
-    const account = await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ fullName: fields.get('fullName'), email: fields.get('email'), password: fields.get('password'), role: fields.get('role') }) });
-    accountResult.textContent = `Registered ${account.fullName} as ${account.role} (${account.email}).`;
-    accountResult.classList.remove('hidden'); showNotice('Account registered. You can verify login now.');
-  } catch (error) { showNotice(error.message, true); }
-});
-
-accountForm.addEventListener('submit', async (event) => {
-  event.preventDefault(); const fields = new FormData(accountForm);
-  try {
-    const result = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: fields.get('email'), password: fields.get('password') }) });
-    accountResult.textContent = `Verified ${result.user.fullName} · role: ${result.user.role}. ${result.message}`;
-    accountResult.classList.remove('hidden'); showNotice('Credentials verified.');
-  } catch (error) { showNotice(error.message, true); }
-});
-
-async function loadProfile() {
-  if (!currentBorrower) return;
-  try {
-    const profile = await request(
-      `/api/borrowers/${encodeURIComponent(currentBorrower.id)}/profile`,
-    );
-    renderProfile(profile);
-  } catch (error) {
-    showNotice(error.message, true);
-  }
+function handleForm(id, handler) {
+  $(id).addEventListener('submit', async (event) => {
+    event.preventDefault();
+    visible('notice', false);
+    const submit = event.currentTarget.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      await handler(new FormData(event.currentTarget));
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
 }
 
-function resetTransactionForm() {
-  transactionForm.reset();
-  delete transactionForm.dataset.editingId;
-  document.querySelector('#occurred-on').value = new Date().toISOString().slice(0, 10);
-  billPaidWrap.classList.toggle('hidden', typeInput.value !== 'bill');
-  billPaidInput.required = typeInput.value === 'bill';
-  transactionForm.querySelector('button[type="submit"]').innerHTML = 'Save transaction <span aria-hidden="true">→</span>';
+function action(label, handler) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button button-light';
+  button.textContent = label;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try { await handler(); } catch (error) { notify(error.message, true); }
+    finally { button.disabled = false; }
+  });
+  return button;
+}
+
+function transactionFields() {
+  visible('paid-on-time-wrap', $('transaction-type').value === 'bill');
+}
+
+function resetTransaction() {
+  $('transaction-form').reset();
+  delete $('transaction-form').dataset.editingId;
+  $('occurred-on').value = new Date().toISOString().slice(0, 10);
+  visible('cancel-edit', false);
+  transactionFields();
+}
+
+function setSession(value) {
+  session = value;
+  $('session-label').textContent = value ? `${value.user.fullName} · ${value.user.role}` : '';
+  visible('sign-out', Boolean(value));
+  visible('account-panel', !value);
+  visible('borrower-tools', value?.user.role === 'borrower');
+  visible('lender-panel', value?.user.role === 'lender');
+  selectProfile('');
+  $('active-borrower').replaceChildren();
+  $('account-form').reset();
+  $('borrower-form').reset();
+  $('lender-form').reset();
+  visible('notice', false);
+}
+
+function selectProfile(id) {
+  selection += 1;
+  activeId = id;
+  for (const panel of ['import-panel', 'consent-panel', 'transaction-panel']) visible(panel, Boolean(id));
+  visible('profile-content', false);
+  $('share-list').replaceChildren();
+  $('transaction-list').replaceChildren();
+  $('consent-form').reset();
+  $('import-form').reset();
+  resetTransaction();
+}
+
+function borrowerPath(id = activeId) {
+  return `/api/borrowers/${encodeURIComponent(id)}`;
+}
+
+async function loadBorrowers(preferred) {
+  const signedIn = session;
+  const { items } = await request('/api/borrowers');
+  if (signedIn !== session) return;
+  const picker = $('active-borrower');
+  picker.replaceChildren(new Option('Select a profile', ''));
+  for (const profile of items) {
+    picker.add(new Option(`${profile.fullName} · ${profile.profileType} · #${profile.id}`, profile.id));
+  }
+  picker.value = preferred || items[0]?.id || '';
+  selectProfile(picker.value);
+  if (activeId) await refreshBorrower();
 }
 
 function renderProfile(profile) {
-  const factors = profile.factors;
-  const borrower = currentBorrower;
-  document.querySelector('#profile-summary').textContent =
-    `${borrower.fullName} · ${profile.periodMonths}-month view · ${borrower.id}`;
-
-  const income = factors.incomeConsistency;
-  document.querySelector('#income-value').textContent = income.status === 'insufficient_data'
-    ? 'Not enough data'
-    : `${income.monthsWithIncome} / ${income.monthsObserved} months`;
-  document.querySelector('#income-detail').textContent = income.explanation;
-
+  const { factors, coverage } = profile;
+  $('profile-name-display').textContent = profile.fullName;
+  $('profile-summary').textContent = `Profile #${profile.borrowerId} · ${profile.profileType} · ${profile.period.start} to ${profile.period.end}`;
+  const allowed = profile.includedSources.map((source) => sourceNames[source]).join(', ');
+  const counts = coverage.sources.map(({ source, count }) => `${sourceNames[source]} (${count})`).join(', ');
+  $('profile-coverage').textContent = `${coverage.transactionCount} recorded transactions across ${coverage.monthsWithActivity} months. Included sources: ${allowed}.${counts ? ` Records: ${counts}.` : ''}`;
+  $('income-value').textContent = `${factors.incomeConsistency.monthsWithIncome} of ${profile.periodMonths} months`;
+  $('income-detail').textContent = factors.incomeConsistency.explanation;
   const bills = factors.billPaymentRegularity;
-  document.querySelector('#bill-value').textContent = bills.onTimeRate === null
-    ? 'Not available'
-    : `${Math.round(bills.onTimeRate * 100)}% on time`;
-  document.querySelector('#bill-detail').textContent = bills.explanation;
-
-  const cashflow = factors.cashFlow;
-  document.querySelector('#cashflow-value').textContent = new Intl.NumberFormat('en-RW', {
-    style: 'currency',
-    currency: 'RWF',
-    maximumFractionDigits: 0,
-  }).format(cashflow.netCashFlow);
-  document.querySelector('#cashflow-detail').textContent = cashflow.explanation;
-
-  document.querySelector('#consent-detail').textContent = borrower.sharingConsent
-    ? 'Lender sharing is enabled'
-    : 'Not granted — lenders cannot view this profile';
-  consentButton.textContent = borrower.sharingConsent ? 'Withdraw consent' : 'Grant consent';
-  profilePlaceholder.classList.add('hidden');
-  profileContent.classList.remove('hidden');
+  $('bill-value').textContent = bills.onTimeRate === null ? 'No bill records' : `${Math.round(bills.onTimeRate * 100)}% on time`;
+  $('bill-detail').textContent = bills.explanation;
+  $('cashflow-value').textContent = coverage.transactionCount ? money.format(factors.cashFlow.netCashFlow) : 'No activity';
+  $('cashflow-detail').textContent = factors.cashFlow.explanation;
+  $('stability-detail').textContent = factors.cashFlowStability.explanation;
+  $('monthly-activity').replaceChildren();
+  for (const month of factors.cashFlowStability.months) {
+    const row = $('monthly-activity').insertRow();
+    row.insertCell().textContent = month.month + (month.partial ? ' (to date)' : '');
+    row.insertCell().textContent = month.records;
+    row.insertCell().textContent = month.netCashFlow === null ? 'No records' : money.format(month.netCashFlow);
+  }
+  visible('profile-content', true);
 }
 
-borrowerForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const fields = new FormData(borrowerForm);
-  try {
-    const borrower = await request('/api/borrowers', {
-      method: 'POST',
-      body: JSON.stringify({
-        fullName: fields.get('fullName'),
-        email: fields.get('email') || null,
-      }),
-    });
-    borrowerForm.reset();
-    setBorrower(borrower);
-    showNotice('Borrower profile created.');
-  } catch (error) {
-    showNotice(error.message, true);
+function renderShares(items) {
+  const list = $('share-list');
+  list.replaceChildren();
+  if (!items.length) list.textContent = 'No active lender shares.';
+  for (const share of items) {
+    const row = document.createElement('article');
+    row.className = 'transaction-item';
+    const label = document.createElement('strong');
+    label.textContent = `${share.lenderEmail} · ${share.sources.map((source) => sourceNames[source]).join(', ')}`;
+    row.append(label, action('Withdraw', async () => {
+      await request(`${borrowerPath()}/consent`, 'PATCH', { lenderEmail: share.lenderEmail, sharingConsent: false });
+      await refreshBorrower();
+      notify('Consent withdrawn.');
+    }));
+    list.append(row);
   }
+}
+
+function renderTransactions(items) {
+  const list = $('transaction-list');
+  list.replaceChildren();
+  if (!items.length) list.textContent = 'No activity recorded.';
+  for (const item of items) {
+    const row = document.createElement('article');
+    row.className = 'transaction-item';
+    const label = document.createElement('strong');
+    label.textContent = `${item.type} · ${item.category}`;
+    const detail = document.createElement('span');
+    detail.textContent = `${money.format(item.amount)} · ${item.occurredOn.slice(0, 10)} · ${sourceNames[item.source]}`;
+    const actions = document.createElement('div');
+    actions.className = 'transaction-actions';
+    actions.append(action('Edit', () => {
+      $('transaction-form').dataset.editingId = item.id;
+      $('transaction-type').value = item.type;
+      $('amount').value = item.amount;
+      $('category').value = item.category;
+      $('occurred-on').value = item.occurredOn.slice(0, 10);
+      $('bill-paid-on-time').checked = item.billPaidOnTime;
+      transactionFields();
+      visible('cancel-edit', true);
+      $('transaction-type').focus();
+    }), action('Delete', async () => {
+      if (!window.confirm('Delete this transaction?')) return;
+      await request(`${borrowerPath()}/transactions/${item.id}`, 'DELETE');
+      if ($('transaction-form').dataset.editingId === item.id) resetTransaction();
+      await refreshBorrower();
+    }));
+    row.append(label, detail, actions);
+    list.append(row);
+  }
+}
+
+async function refreshBorrower() {
+  if (!activeId) return;
+  const revision = ++selection;
+  const path = borrowerPath();
+  const [profile, shares, transactions] = await Promise.all([
+    request(`${path}/profile`),
+    request(`${path}/shares`),
+    request(`${path}/transactions`),
+  ]);
+  if (revision !== selection) return;
+  renderProfile(profile);
+  renderShares(shares.items);
+  renderTransactions(transactions.items);
+}
+
+handleForm('register-form', async (data) => {
+  await request('/api/auth/register', 'POST', Object.fromEntries(data));
+  $('register-form').reset();
+  $('account-email').value = data.get('email');
+  $('account-password').focus();
+  notify('Account created. Sign in to continue.');
 });
 
-lookupForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const borrowerId = new FormData(lookupForm).get('borrowerId').trim();
-  try {
-    const borrower = await request(`/api/borrowers/${encodeURIComponent(borrowerId)}`);
-    setBorrower(borrower);
-    showNotice('Borrower profile opened.');
-  } catch (error) {
-    showNotice(error.message, true);
-  }
+handleForm('account-form', async (data) => {
+  const result = await request('/api/auth/login', 'POST', Object.fromEntries(data));
+  setSession(result);
+  if (result.user.role === 'borrower') await loadBorrowers();
 });
 
-typeInput.addEventListener('change', () => {
-  const isBill = typeInput.value === 'bill';
-  billPaidWrap.classList.toggle('hidden', !isBill);
-  billPaidInput.required = isBill;
+$('sign-out').addEventListener('click', () => setSession(null));
+$('active-borrower').addEventListener('change', async (event) => {
+  selectProfile(event.target.value);
+  try { await refreshBorrower(); } catch (error) { notify(error.message, true); }
+});
+$('transaction-type').addEventListener('change', transactionFields);
+$('cancel-edit').addEventListener('click', resetTransaction);
+
+handleForm('borrower-form', async (data) => {
+  const profile = await request('/api/borrowers', 'POST', Object.fromEntries(data));
+  $('borrower-form').reset();
+  if (session?.user.role === 'borrower') await loadBorrowers(profile.id);
 });
 
-transactionForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!currentBorrower) {
-    showNotice('Create or open a borrower before adding transactions.', true);
-    return;
-  }
-
-  const fields = new FormData(transactionForm);
-  const type = fields.get('type');
-  const transaction = {
-    type,
-    amount: Number(fields.get('amount')),
-    category: fields.get('category'),
-    occurredOn: fields.get('occurredOn'),
-  };
-  if (type === 'bill') transaction.billPaidOnTime = billPaidInput.checked;
-
-  try {
-    const editingId = transactionForm.dataset.editingId;
-    const transactionUrl = `/api/borrowers/${encodeURIComponent(currentBorrower.id)}/transactions`;
-    await request(
-      editingId ? `${transactionUrl}/${encodeURIComponent(editingId)}` : transactionUrl,
-      { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(transaction) },
-    );
-    delete transactionForm.dataset.editingId;
-    transactionForm.querySelector('button[type="submit"]').innerHTML = 'Save transaction <span aria-hidden="true">→</span>';
-    resetTransactionForm();
-    await loadProfile();
-    await loadTransactions();
-    showNotice('Transaction saved and profile refreshed.');
-  } catch (error) {
-    showNotice(error.message, true);
-  }
+handleForm('transaction-form', async (data) => {
+  const { type, category, occurredOn, amount } = Object.fromEntries(data);
+  const body = { type, category, occurredOn, amount: Number(amount) };
+  if (type === 'bill') body.billPaidOnTime = $('bill-paid-on-time').checked;
+  const editId = $('transaction-form').dataset.editingId;
+  const path = `${borrowerPath()}/transactions`;
+  await request(editId ? `${path}/${editId}` : path, editId ? 'PATCH' : 'POST', body);
+  resetTransaction();
+  await refreshBorrower();
+  notify('Transaction saved.');
 });
 
-consentButton.addEventListener('click', async () => {
-  if (!currentBorrower) return;
-  try {
-    const result = await request(
-      `/api/borrowers/${encodeURIComponent(currentBorrower.id)}/consent`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ sharingConsent: !currentBorrower.sharingConsent }),
-      },
-    );
-    currentBorrower.sharingConsent = result.sharingConsent;
-    document.querySelector('#consent-detail').textContent = result.sharingConsent
-      ? 'Lender sharing is enabled'
-      : 'Not granted — lenders cannot view this profile';
-    consentButton.textContent = result.sharingConsent ? 'Withdraw consent' : 'Grant consent';
-    showNotice(result.sharingConsent ? 'Lender sharing consent granted.' : 'Lender sharing consent withdrawn.');
-  } catch (error) {
-    showNotice(error.message, true);
-  }
+handleForm('import-form', async (data) => {
+  const file = data.get('statement');
+  if (!file.size || file.size > 240 * 1024) throw new Error('Choose a CSV file under 240 KB.');
+  const path = borrowerPath();
+  const result = await request(`${path}/imports`, 'POST', { source: data.get('source'), csv: await file.text() });
+  await refreshBorrower();
+  notify(`${result.imported} imported. ${result.skipped} duplicate references skipped.`);
 });
 
-refreshButton.addEventListener('click', loadProfile);
-document.querySelector('#refresh-transactions').addEventListener('click', loadTransactions);
+$('download-sample').addEventListener('click', () => {
+  const now = new Date();
+  const rows = ['reference,type,amount,category,occurredOn,billPaidOnTime'];
+  for (let offset = 2; offset >= 0; offset -= 1) {
+    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1)).toISOString().slice(0, 10);
+    rows.push(`sample-income-${day},income,410000,sales,${day},`);
+    rows.push(`sample-bill-${day},bill,65000,utilities,${day},${offset !== 1}`);
+  }
+  const url = URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'verit-sample.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+handleForm('consent-form', async (data) => {
+  const lenderEmail = data.get('lenderEmail');
+  await request(`${borrowerPath()}/consent`, 'PATCH', { lenderEmail, sharingConsent: true, sources: data.getAll('sources') });
+  await refreshBorrower();
+  notify(`Consent saved for profile #${activeId}.`);
+});
+
+handleForm('lender-form', async (data) => {
+  const revision = ++selection;
+  visible('profile-content', false);
+  const profile = await request(`/api/lender/borrowers/${encodeURIComponent(data.get('borrowerId'))}/profile`);
+  if (revision === selection) renderProfile(profile);
+});

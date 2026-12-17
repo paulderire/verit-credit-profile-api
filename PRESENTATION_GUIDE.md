@@ -1,113 +1,37 @@
-# Verit API — Friday Presentation Guide
+# Verit · ITLAD701 presentation and demonstration
 
-**Practical assessment: API Development (ITLAD701)**  
-**Target presentation: 7–9 minutes, followed by questions**
+**Rwanda Polytechnic – Kigali College · Practical API Development Assessment**
 
-## Opening (30 seconds)
+## Opening
 
-“Good morning. My project is Verit, a REST API for organizing a borrower's recorded income, bills, and expenses into an explainable six-month financial profile. It addresses the difficulty community lenders can face when financial history is scattered or incomplete. Verit describes recorded activity; it does not calculate a credit score or approve loans.”
+“People and small businesses may have steady income but lack collateral or a formal credit history. Their financial activity can be spread across several services. Verit lets them combine that history into a profile that lenders can use when considering a loan without collateral. Borrowers can inspect each factor and decide who sees the profile.”
 
-## Slide plan and speaker notes
+## Live walkthrough
 
-### 1. Problem and users (45 seconds)
+1. Open the [Railway workspace](https://verit-credit-profile-api-production.up.railway.app/), [health response](https://verit-credit-profile-api-production.up.railway.app/health), and [Swagger UI](https://verit-credit-profile-api-production.up.railway.app/api-docs/). Confirm OpenAPI shows version **2.0.0** and health returns `{"status":"ok"}`.
+2. Register one fictional borrower and one fictional lender. Use different browser tabs and sign the appropriate user into each one. Register a second lender if you want to demonstrate separation between lender accounts.
+3. As the borrower, create a business profile called **Kigali Sample Shop**. Note its numeric ID. Download the sample CSV, select **Bank account**, and import it. Import the same file again to show that existing references are skipped.
+4. Record a manual transaction, edit it, then delete it. In Swagger, you can demonstrate the same operations with POST, PATCH, and DELETE and show their 201, 200, and 204 responses.
+5. Show the income, bill-payment and monthly cash-flow factors. Explain that the current month is partial and that months without records are listed separately. Add a manual entry you will leave outside the lender’s grant.
+6. As the lender, try opening the profile before a grant. Call the route from Swagger with the lender token to show 403. As the borrower, grant the lender’s registered email access to **Bank account** only.
+7. Open the profile again as the named lender. Compare coverage with the borrower’s view. Show that the bank records contribute to the lender’s factors and the manual entry stays outside their scope. If using a second lender, show that the second account still receives 403.
+8. Withdraw consent from the borrower’s share list. Submit the lender request again to show 403. Delete the synthetic borrower profile after the demonstration using Swagger.
 
-- Community lenders may not have a consistent view of informal cash-flow histories.
-- Borrowers need to control whether their profile can be shared.
-- Users: borrowers, lenders, and a demo operator.
-- Intended result: structured records and an understandable summary.
+For Swagger, log in through its public endpoint and paste the returned token into **Authorize**. Switch tokens when changing roles.
 
-**Say:** “I chose this problem because financial information can be fragmented. The system creates one structured record and makes lender access depend on borrower consent.”
+## Design points
 
-### 2. Requirements and solution (45 seconds)
+- Express defines the REST routes and common error responses. PostgreSQL foreign keys tie account ownership, activity and sharing together.
+- Amounts, transaction categories, valid dates, source values, and bill flags are validated. A unique database constraint prevents concurrent re-imports from duplicating a source reference.
+- The server signs one-hour bearer tokens and verifies them on protected requests. Passwords are stored as salted scrypt hashes. An authenticated borrower can only access owned profiles. A lender grant names both the account and permitted sources.
+- SQL placeholders keep values separate from SQL statements. Lender access and source filtering happen in the same SQL query. API responses are marked no-store.
 
-- Create and read borrower records.
-- Record income, bills, and expenses; list, edit, and delete transactions.
-- Calculate six-month income coverage, bill-payment rate, and net cash flow.
-- Let the borrower grant or withdraw sharing consent.
-- Provide documented REST endpoints and a browser demo workspace.
+## Likely technical questions
 
-### 3. Architecture and technologies (60 seconds)
-
-- Browser workspace → Express REST API → PostgreSQL.
-- Node.js/Express handles HTTP routes, validation, and consistent errors.
-- PostgreSQL stores normalized borrower, transaction, and app-user records.
-- `pg` sends parameterized SQL; OpenAPI/Swagger documents the API.
-- Explain that the profile function is descriptive arithmetic, not a machine-learning or credit-scoring model.
-
-### 4. Database model (60 seconds)
-
-- `borrowers` has a sequential integer primary key and consent fields.
-- `transactions` keeps a UUID key and references the borrower’s integer ID; database constraints limit transaction types and require positive amounts.
-- `app_users` stores role and salted password hash/salt.
-- Relationship: one borrower has many transactions.
-- Migrations make schema setup repeatable.
-
-**Say:** “The foreign key ensures a transaction belongs to an existing borrower. Constraints protect data even if a request bypasses the browser.”
-
-### 5. API and security (75 seconds)
-
-- Show Swagger at `/api-docs` and mention `openapi.json`.
-- Point out CRUD transaction routes and status codes: create 201, read/update 200, delete 204, invalid input 400, missing record 404.
-- `/api` protected endpoints require a valid one-hour bearer token.
-- Login verifies passwords using per-account random salts and scrypt hashes; comparison is timing-safe.
-- SQL parameters prevent injection; error messages do not expose database internals.
-- Lender profile route checks consent and responds 403 if consent is absent.
-- Be candid: bearer tokens are signed and expire after one hour; role values and user-to-borrower ownership are not yet enforced.
-
-### 6. Live demonstration (2–3 minutes)
-
-Use fictitious/sample values only. The live API and database are hosted on Railway.
-
-1. Open the Postman workspace in Chrome. Use `https://verit-credit-profile-api-production.up.railway.app` as the request base URL. Register and log in, then send the login response token as `Authorization: Bearer <token>` on protected routes.
-2. Optionally register a sample borrower account with a password of at least 10 characters, then verify login. Explain that this is the classroom credential demonstration.
-3. Create a borrower with `POST /api/borrowers`, for example `{"fullName":"Amina Example","email":"amina@example.test"}`. Copy the numeric `id` from the response (the live deployment returned `4` during verification). Transaction IDs remain UUIDs.
-4. Add an income record (for example RWF 450,000) with a date inside the current six-month period.
-5. Add a bill (for example RWF 35,000) and select whether it was paid on time.
-6. Show the updated profile factors and the recorded transaction list.
-7. Edit a transaction by selecting “Edit in form”, changing the amount/category, then saving.
-8. Delete a sample transaction and show the refreshed list/profile.
-9. Grant consent; show the consent status. In Swagger, call the lender profile endpoint. Withdraw consent and show the 403 response.
-10. Show a validation error (e.g. invalid date) or missing or invalid bearer token if time allows.
-
-If a live database is unavailable, use the Swagger documentation and explain the sequence without claiming live execution.
-
-### 7. Testing, limits, and next steps (45 seconds)
-
-- Automated checks: 12 tests pass with `npm test`.
-- Postman live check: register, log in for a token, use it on protected routes, and retrieve a lender profile.
-- Limits: bearer tokens expire after one hour; roles and account-to-borrower ownership are not yet enforced.
-- Next steps for a full service: add role and ownership checks, token refresh/revocation, audit and retention controls, and rate limiting.
-
-**Closing:** “Verit demonstrates a documented, database-backed REST API with validation, transaction CRUD, password hashing, and consent-aware profile access. Its output is an explanation of recorded activity, not a lending decision.”
-
-## Likely questions and suggested answers
-
-**Why did you choose PostgreSQL?**  
-The data is relational: each borrower can have many transactions, and foreign keys and constraints preserve those relationships.
-
-**How do you reduce SQL injection risk?**  
-Values are passed as query parameters rather than concatenated into SQL strings.
-
-**How is a password stored?**  
-The server generates a random salt per account and stores a scrypt-derived hash and that salt, never the plaintext password.
-
-**How does consent work?**  
-Consent is stored on the borrower. The lender profile endpoint checks it before returning any profile data; otherwise it returns 403.
-
-**Is this a credit score?**  
-No. It reports the count of months with income, the on-time share of recorded bills, and recorded income minus bills and expenses over six months. It has no trained model or approval threshold.
-
-**What is the current authentication limitation?**  
-Registration and login demonstrate salted password storage, verification, and a signed one-hour bearer token. Protected requests validate token signature and expiry. Per-user role authorization and account-to-borrower ownership links remain future work.
-
-**What remains before a full production release?**  
-User sessions, per-user permissions, account-to-borrower ownership, audit and retention rules, and rate limiting.
-
-## Before Friday checklist
-
-- [ ] Verify `/health` and `/api-docs` on the Railway URL.
-- [ ] Run `npm test` and report the 11 passing tests.
-- [ ] Rehearse the five Postman requests with the numeric borrower ID returned by the first request.
-- [ ] Use the existing sample borrower if you want an ID starting at `1`; new records continue from the next number.
-- [ ] Use fictional personal details.
-- [ ] Keep tokens and secrets off slides and out of screenshots.
+| Question | Answer |
+|---|---|
+| What does Verit contribute to a lending decision? | It shows the recorded evidence behind income continuity, on-time bill payments, and the direction and stability of cash flow. The lender weighs the profile alongside its own lending criteria. |
+| Why use PostgreSQL? | Foreign keys preserve ownership and transaction links. Constraints and unique indexes maintain integrity even when requests run concurrently. |
+| How does consent work? | A grant matches a specific profile and lender account and lists included sources. Withdrawal stops future API reads. |
+| How do you know statements are complete? | The demo shows coverage by month and source and accepts borrower-supplied records. Provider verification and approved lender onboarding are required before use with customer data. |
+| How did you test it? | The unit and API suite covers validation and calculations. The PostgreSQL integration test exercises a borrower, two lenders, duplicate imports, scope filtering and withdrawal using synthetic data. |

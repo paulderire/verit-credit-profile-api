@@ -5,9 +5,9 @@ const { createHmac } = require('node:crypto');
 const { createApp } = require('../src/app');
 
 const TEST_SECRET = 'test-jwt-secret-must-be-at-least-32-characters-long';
-function testToken() {
+function testToken(role = 'borrower') {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const payload = Buffer.from(JSON.stringify({ sub: 'test-user', role: 'borrower', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ sub: '9e6fe77f-7e49-45f1-9fc7-16d1ba6c7e10', role, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
   const signature = createHmac('sha256', TEST_SECRET).update(`${header}.${payload}`).digest('base64url');
   return `${header}.${payload}.${signature}`;
 }
@@ -32,34 +32,24 @@ test('requires a bearer token and blocks lender profile access without consent',
   const borrowerId = '1';
   let sharingConsent = false;
   const pool = {
-    async query(sql) {
-      if (sql.includes('SELECT sharing_consent')) {
-        return { rows: [{ sharing_consent: sharingConsent }] };
-      }
-      if (sql.includes('FROM transactions')) return { rows: [] };
-      throw new Error(`Unexpected query: ${sql}`);
+    async query(sql, params) {
+      assert.match(sql, /FROM profile_shares/);
+      assert.equal(params[1], '9e6fe77f-7e49-45f1-9fc7-16d1ba6c7e10');
+      return { rows: sharingConsent ? [{ id: 1, type: null, sources: ['bank'] }] : [] };
     },
   };
   const server = await startTestServer(pool);
+  const url = `${server.baseUrl}/api/lender/borrowers/${borrowerId}/profile`;
 
   try {
-    const unauthorized = await fetch(
-      `${server.baseUrl}/api/lender/borrowers/${borrowerId}/profile`,
-    );
-    assert.equal(unauthorized.status, 401);
-
-    const blocked = await fetch(
-      `${server.baseUrl}/api/lender/borrowers/${borrowerId}/profile`,
-      { headers: { authorization: `Bearer ${testToken()}` } },
-    );
-    assert.equal(blocked.status, 403);
-
+    assert.equal((await fetch(url)).status, 401);
+    assert.equal((await fetch(url, { headers: { authorization: `Bearer ${testToken()}` } })).status, 403);
+    const headers = { authorization: `Bearer ${testToken('lender')}` };
+    assert.equal((await fetch(url, { headers })).status, 403);
     sharingConsent = true;
-    const allowed = await fetch(
-      `${server.baseUrl}/api/lender/borrowers/${borrowerId}/profile`,
-      { headers: { authorization: `Bearer ${testToken()}` } },
-    );
+    const allowed = await fetch(url, { headers });
     assert.equal(allowed.status, 200);
+    assert.deepEqual((await allowed.json()).includedSources, ['bank']);
   } finally {
     await server.close();
   }
@@ -130,8 +120,9 @@ test('returns a numeric borrower ID and rejects UUID borrower IDs in routes', as
 
 test('rejects invalid calendar dates before writing a transaction', async () => {
   const pool = {
-    async query() {
-      throw new Error('Invalid input must not reach the database.');
+    async query(sql) {
+      if (sql.includes('FROM borrowers WHERE id')) return { rows: [{ id: 1 }] };
+      throw new Error('Invalid input must not reach a write query.');
     },
   };
   const server = await startTestServer(pool);
@@ -167,7 +158,7 @@ test('validates transaction ownership and supports transaction CRUD', async () =
   let deleted = false;
   const pool = {
     async query(sql) {
-      if (sql.includes('SELECT id FROM borrowers')) return { rows: [{ id: Number(borrowerId) }] };
+      if (sql.includes('FROM borrowers WHERE id')) return { rows: [{ id: Number(borrowerId) }] };
       if (sql.includes('FROM transactions WHERE borrower_id')) return { rows: [{ id: transactionId, type: 'income', amount: '100.00' }] };
       if (sql.includes('UPDATE transactions')) { updated = true; return { rows: [{ id: transactionId, borrowerId: Number(borrowerId), type: 'income' }] }; }
       if (sql.includes('DELETE FROM transactions')) { deleted = true; return { rowCount: 1 }; }
