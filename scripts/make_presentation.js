@@ -165,11 +165,11 @@ function bulletRows(slide, rows, x, y, w, fontSize = 17, gap = 0.67) {
   const s = pptx.addSlide('BASE'); title(s, '08 · Verification', 'What works, what remains', 'The API is live; identify the remaining production controls.');
   card(s,0.75,2.35,5.66,3.68,C.pale); card(s,6.72,2.35,5.83,3.68,C.white);
   txt(s,'VERIFIED IN THIS PROJECT',1.06,2.68,4.9,0.28,{fontSize:12,bold:true,charSpacing:1.1,color:C.green});
-  bulletRows(s,['11 automated tests pass', 'Postman confirmed borrower, income, bill, and consent routes', 'Production migration preserves records and assigns sequential IDs'],1.06,3.2,4.9,14,0.73);
+  bulletRows(s,['11 automated tests pass', 'Postman verified a numeric borrower ID on Railway', 'Migration preserves existing borrowers and transactions'],1.06,3.2,4.9,14,0.73);
   txt(s,'NEXT FOR PRODUCTION READINESS',7.05,2.68,4.9,0.28,{fontSize:12,bold:true,charSpacing:1.1,color:C.green});
   bulletRows(s,['Add sessions/tokens and per-user role checks', 'Link accounts to borrower records', 'Add audit, retention, and rate-limit controls'],7.05,3.2,5.0,14,0.73);
   txt(s,'Live API and database are deployed on Railway.',0.9,6.39,11.8,0.35,{fontSize:13,bold:true,color:C.green,align:'center'});
-  s.addNotes('The classroom API and PostgreSQL database are deployed on Railway. The local automated suite has eleven passing tests. In Postman, create a borrower, record income and a bill, grant sharing consent, then retrieve the lender profile. Borrower IDs are sequential integers. The profile summarizes recorded cash flow and is not a score or loan decision. A full product still needs user sessions, per-user roles, and account-to-borrower ownership.');
+  s.addNotes('The classroom API and PostgreSQL database are deployed on Railway. The local automated suite has eleven passing tests. Live verification returned borrower ID 4 as a JSON number and the numeric profile route accepted it. In Postman, create a borrower, record income and a bill, grant sharing consent, then retrieve the lender profile. Borrower IDs are sequential integers. The profile summarizes recorded cash flow and is not a score or loan decision. A full product still needs user sessions, per-user roles, and account-to-borrower ownership.');
 }
 
 // 10. Closing

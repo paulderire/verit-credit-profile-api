@@ -60,7 +60,7 @@ Use fictitious/sample values only. The live API and database are hosted on Railw
 
 1. Open the Postman workspace in Chrome. Use `https://verit-credit-profile-api-production.up.railway.app` as the request base URL and send the configured key in the `x-api-key` header.
 2. Optionally register a sample borrower account with a password of at least 10 characters, then verify login. Explain that this is the classroom credential demonstration.
-3. Create a borrower such as “Amina Example” (`amina@example.test`). Copy the numeric borrower ID from the response. Transaction IDs remain UUIDs.
+3. Create a borrower with `POST /api/borrowers`, for example `{"fullName":"Amina Example","email":"amina@example.test"}`. Copy the numeric `id` from the response (the live deployment returned `4` during verification). Transaction IDs remain UUIDs.
 4. Add an income record (for example RWF 450,000) with a date inside the current six-month period.
 5. Add a bill (for example RWF 35,000) and select whether it was paid on time.
 6. Show the updated profile factors and the recorded transaction list.
